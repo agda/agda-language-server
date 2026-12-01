@@ -110,7 +110,9 @@ fromResponse (Resp_GiveAction (InteractionId i) giveAction) =
   return $ IR.ResponseGiveAction i (fromAgda giveAction)
 fromResponse (Resp_MakeCase _ Function pcs) = return $ IR.ResponseMakeCaseFunction pcs
 fromResponse (Resp_MakeCase _ ExtendedLambda pcs) = return $ IR.ResponseMakeCaseExtendedLambda pcs
-fromResponse (Resp_Mimer (InteractionId i) s) = return $ IR.ResponseMimer i s
+-- Agda defines Resp_Mimer, but no command sends it: auto answers with
+-- Resp_GiveAction or Info_Auto instead
+fromResponse Resp_Mimer {} = __IMPOSSIBLE__
 fromResponse (Resp_SolveAll ps) = return $ IR.ResponseSolveAll (fmap prn ps)
   where
     prn (InteractionId i, e) = (i, prettyShow e)
