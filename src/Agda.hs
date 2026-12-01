@@ -94,6 +94,7 @@ import           Data.Aeson                     ( FromJSON
                                                 , fromJSON
                                                 )
 import qualified Data.Aeson                    as JSON
+import           Data.IORef                     ( readIORef )
 import           Data.Maybe                     ( listToMaybe )
 import           Data.Text                      ( pack )
 import           GHC.Generics                   ( Generic )
@@ -162,7 +163,11 @@ start = do
   loop env = do
     Bench.reset
     done <- Bench.billTo [] $ do
-      r <- lift $ maybeAbort runInteraction
+      -- Agda calls this only after it reads the next command, so the
+      -- options are the latest config when the command starts
+      r <- lift $ maybeAbort $ \iotcm -> do
+        runServerM env refreshOptions
+        runInteraction iotcm
       case r of
         Done    -> return True -- Done.
         Error s -> do
@@ -176,6 +181,12 @@ start = do
 
     lift Bench.print
     unless done (loop env)
+
+  -- Takes the latest options, which may have changed since the last command
+  refreshOptions :: ServerM CommandM ()
+  refreshOptions = do
+    options <- getCommandLineOptions
+    lift $ modify $ \s -> s { optionsOnReload = options { optAbsoluteIncludePaths = [] } }
 
   -- Reads the next command from the Channel
   readCommand :: Env -> IO Command
@@ -243,12 +254,12 @@ getCommandLineOptions = do
 
 -- | The Agda options from ARGV and from agda-mode, with the backends they
 -- set up, or Nothing if they do not parse
-parseAgdaOptions :: Monad m => ServerM m (Maybe ([Backend], CommandLineOptions))
+parseAgdaOptions :: MonadIO m => ServerM m (Maybe ([Backend], CommandLineOptions))
 parseAgdaOptions = do
   -- command line options from ARGV
   argv   <- asks (optRawAgdaOptions . envOptions)
   -- command line options from agda-mode
-  config <- asks (configRawAgdaOptions . envConfig)
+  config <- configRawAgdaOptions <$> (liftIO . readIORef =<< asks envConfig)
   -- concatenate both
   return $ parseAgdaArgs (argv <> config)
 
