@@ -8,12 +8,13 @@ module Server (run, serverDefn) where
 import qualified Agda
 import Control.Concurrent (writeChan)
 import Control.Monad (void)
-import Control.Monad.Reader (MonadIO (liftIO))
+import Control.Monad.Reader (MonadIO (liftIO), ask)
 import Data.Aeson
   ( FromJSON,
     ToJSON,
   )
 import qualified Data.Aeson as JSON
+import Data.IORef (writeIORef)
 import Data.Text (pack)
 import GHC.IO.IOMode (IOMode (ReadWriteMode))
 import Language.LSP.Protocol.Message
@@ -66,7 +67,12 @@ serverDefn :: Options -> ServerDefinition Config
 serverDefn options =
   ServerDefinition
     { defaultConfig = initConfig,
-      onConfigChange = const $ pure (),
+      -- keep the new config for the next command, and drop the hover's
+      -- cached load, which used the old options
+      onConfigChange = \config -> do
+        env <- ask
+        liftIO $ writeIORef (envConfig env) config
+        liftIO $ writeIORef (envHoverCache env) Nothing,
       parseConfig = \old newRaw -> case JSON.fromJSON newRaw of
         JSON.Error s -> Left $ pack $ "Cannot parse server configuration: " <> s
         JSON.Success new -> Right new,

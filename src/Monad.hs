@@ -36,7 +36,8 @@ import qualified Server.ResponseController as ResponseController
 data Env = Env
   { envOptions :: Options,
     envDevMode :: Bool,
-    envConfig :: Config,
+    -- | The latest config from agda-mode, which 'onConfigChange' updates
+    envConfig :: IORef Config,
     envLogChan :: Chan Text,
     envCommandController :: CommandController,
     envResponseChan :: Chan Response,
@@ -57,7 +58,7 @@ data HoverCache = HoverCache
 createInitEnv :: (MonadIO m, MonadLsp Config m) => Options -> m Env
 createInitEnv options =
   Env options (isJust (optViaTCP options))
-    <$> getConfig
+    <$> (getConfig >>= liftIO . newIORef)
     <*> liftIO newChan
     <*> liftIO CommandController.new
     <*> liftIO newChan
