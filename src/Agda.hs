@@ -99,7 +99,8 @@ import           Data.Maybe                     ( listToMaybe )
 import           Data.Text                      ( pack )
 import           GHC.Generics                   ( Generic )
 import           Monad
-import           Options                        ( Config(configRawAgdaOptions)
+import           Options                        ( Capabilities(capOtherFileHighlighting)
+                                                , Config(configRawAgdaOptions)
                                                 , Options(optRawAgdaOptions, optRawResponses)
                                                 , versionNumber
                                                 )
@@ -121,8 +122,9 @@ start = do
     -- decides how to output Response
     lift $ setInteractionOutputCallback $ \response -> do
 #if MIN_VERSION_Agda(2,9,0)
-      -- highlighting for another file: the IR has no field for its file,
-      -- so it is dropped instead of being applied to the current one
+      -- highlighting for another file: it is sent only to an agda-mode that
+      -- lists the otherFileHighlighting capability. Any other agda-mode
+      -- would apply it to the current file, so it is dropped instead.
       let forOtherFile = case response of
             Resp_HighlightingInfo _ _ _ _ (Just _) -> True
             _ -> False
@@ -130,7 +132,8 @@ start = do
       let forOtherFile = False
 #endif
       let raw = optRawResponses (envOptions env)
-      unless (forOtherFile && not raw) $ do
+          canHandle = capOtherFileHighlighting (envCapabilities env)
+      unless (forOtherFile && not canHandle && not raw) $ do
         resp <- if raw
           then do
             value <- (pure . encodeTCM) response

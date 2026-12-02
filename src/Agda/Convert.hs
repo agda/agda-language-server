@@ -86,11 +86,12 @@ serialize = show . pretty
 
 fromResponse :: Response -> TCM IR.Response
 #if MIN_VERSION_Agda(2,9,0)
-fromResponse (Resp_HighlightingInfo info remove method modFile _) =
+fromResponse (Resp_HighlightingInfo info remove method modFile target) =
+  fromHighlightingInfo info remove method modFile target
 #else
 fromResponse (Resp_HighlightingInfo info remove method modFile) =
+  fromHighlightingInfo info remove method modFile Nothing
 #endif
-  fromHighlightingInfo info remove method modFile
 fromResponse (Resp_DisplayInfo info) = IR.ResponseDisplayInfo <$> fromDisplayInfo info
 fromResponse (Resp_ClearHighlighting TokenBased) = return IR.ResponseClearHighlightingTokenBased
 fromResponse (Resp_ClearHighlighting NotOnlyTokenBased) = return IR.ResponseClearHighlightingNotOnlyTokenBased
@@ -122,11 +123,13 @@ fromHighlightingInfo ::
   RemoveTokenBasedHighlighting ->
   HighlightingMethod ->
   ModuleToSource ->
+  -- | The file that the highlighting is for, if it is not the current file
+  Maybe FilePath ->
   TCM IR.Response
-fromHighlightingInfo h remove method modFile =
+fromHighlightingInfo h remove method modFile target =
   case chooseHighlightingMethod h method of
-    Direct -> return $ IR.ResponseHighlightingInfoDirect info
-    Indirect -> IR.ResponseHighlightingInfoIndirect <$> indirect
+    Direct -> return $ IR.ResponseHighlightingInfoDirect info target
+    Indirect -> (`IR.ResponseHighlightingInfoIndirect` target) <$> indirect
   where
     fromAspects ::
       (Highlighting.Range, Aspects) ->

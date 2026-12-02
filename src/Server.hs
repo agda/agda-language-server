@@ -18,7 +18,7 @@ import Data.IORef (writeIORef)
 import Data.Text (pack)
 import GHC.IO.IOMode (IOMode (ReadWriteMode))
 import Language.LSP.Protocol.Message
-import Language.LSP.Protocol.Types (HoverParams (..), SaveOptions (..), TextDocumentIdentifier (..), TextDocumentSyncKind (..), TextDocumentSyncOptions (..), type (|?) (..))
+import Language.LSP.Protocol.Types (HoverParams (..), InitializeParams (..), SaveOptions (..), TextDocumentIdentifier (..), TextDocumentSyncKind (..), TextDocumentSyncOptions (..), type (|?) (..))
 import Language.LSP.Server hiding (Options)
 import qualified Language.LSP.Server hiding (Options)
 import qualified Language.LSP.Server as LSP
@@ -76,8 +76,11 @@ serverDefn options =
       parseConfig = \old newRaw -> case JSON.fromJSON newRaw of
         JSON.Error s -> Left $ pack $ "Cannot parse server configuration: " <> s
         JSON.Success new -> Right new,
-      doInitialize = \ctxEnv _req -> do
-        env <- runLspT ctxEnv (createInitEnv options)
+      doInitialize = \ctxEnv req -> do
+        -- the capabilities come only with the initialize request, so they
+        -- live in Env, apart from the config that agda-mode can replace
+        let TRequestMessage _ _ _ InitializeParams {_initializationOptions = initOptions} = req
+        env <- runLspT ctxEnv (createInitEnv options (parseCapabilities initOptions))
         switchboard <- Switchboard.new env
         Switchboard.setupLanguageContextEnv switchboard ctxEnv
         pure $ Right (ctxEnv, env),
