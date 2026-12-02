@@ -769,36 +769,9 @@ jobs:
     # of the archive on purpose, the way a packaging regression would, and
     # require the audit to fail and name the library that leaked in.
 
-    - name: 🧪 Check the startup audit catches a dylib loaded from Homebrew (macOS)
+    - name: 🧪 Check the startup and completed-load audits catch a dylib loaded from outside the archive (macOS)
       if: runner.os == 'macOS'
-      run: |
-        cp -R release leak-homebrew
-        ref=$(otool -L leak-homebrew/als | awk '/libicuuc/ {print $1}')
-        name=$(basename "$ref")
-        major=$(echo "$name" | sed -E 's/libicuuc\.([0-9]+)\.dylib/\1/')
-        target="$(brew --prefix "icu4c@$major")/lib/$name"
-        [[ -f "$target" ]] || brew install "icu4c@$major"
-        install_name_tool -change "$ref" "$target" leak-homebrew/als
-        codesign -f -s - leak-homebrew/als
-        # dyld reports the resolved file under Cellar, not the opt/ symlink.
-        leaked=$(python -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$target")
-        echo "LEAKED_DYLIB=$leaked" >> "$GITHUB_ENV"
-
-        if python .github/scripts/check-artifact-lsp.py leak-homebrew/als test/data/Unicode.agda --startup-only > audit.log 2>&1; then
-          cat audit.log; echo "::error::the audit passed an als that loads $leaked"; exit 1
-        fi
-        cat audit.log
-        grep -F "loaded from outside the archive and the OS: $leaked" audit.log
-
-    - name: 🧪 Check the completed-load audit catches a dylib loaded from Homebrew (macOS)
-      if: runner.os == 'macOS'
-      run: |
-        # Same Homebrew-leak copy as above, through a full LSP load.
-        if python .github/scripts/check-artifact-lsp.py leak-homebrew/als test/data/Unicode.agda > audit.log 2>&1; then
-          cat audit.log; echo "::error::the completed-load audit passed an als that loads $LEAKED_DYLIB"; exit 1
-        fi
-        cat audit.log
-        grep -F "loaded from outside the archive and the OS: $LEAKED_DYLIB" audit.log
+      run: bash .github/scripts/check-external-dylib.sh release test/data/Unicode.agda
 
     - name: 🧪 Check the startup audit catches ICU resolved from the system (Linux)
       if: runner.os == 'Linux'
