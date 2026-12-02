@@ -38,6 +38,8 @@ data Env = Env
     envDevMode :: Bool,
     -- | The latest config from agda-mode, which 'onConfigChange' updates
     envConfig :: IORef Config,
+    -- | The capabilities that agda-mode listed when it connected
+    envCapabilities :: Capabilities,
     envLogChan :: Chan Text,
     envCommandController :: CommandController,
     envResponseChan :: Chan Response,
@@ -55,10 +57,11 @@ data HoverCache = HoverCache
     hcCommandState :: CommandState
   }
 
-createInitEnv :: (MonadIO m, MonadLsp Config m) => Options -> m Env
-createInitEnv options =
+createInitEnv :: (MonadIO m, MonadLsp Config m) => Options -> Capabilities -> m Env
+createInitEnv options capabilities =
   Env options (isJust (optViaTCP options))
     <$> (getConfig >>= liftIO . newIORef)
+    <*> pure capabilities
     <*> liftIO newChan
     <*> liftIO CommandController.new
     <*> liftIO newChan

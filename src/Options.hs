@@ -9,6 +9,8 @@ module Options
     usageMessage,
     Config (..),
     initConfig,
+    Capabilities (..),
+    parseCapabilities,
   )
 where
 
@@ -168,3 +170,24 @@ instance FromJSON Config where
 
 initConfig :: Config
 initConfig = Config []
+
+--------------------------------------------------------------------------------
+
+-- | The capabilities that agda-mode lists in the initialization options of
+-- the initialize request. They tell ALS which responses agda-mode can handle.
+newtype Capabilities = Capabilities
+  { -- | Highlighting that Agda sends for another file than the current one
+    capOtherFileHighlighting :: Bool
+  }
+  deriving (Eq, Show)
+
+-- | Reads the list of names in the "capabilities" field. A missing field, or
+-- one of another shape, lists no capability. Unknown names are ignored.
+parseCapabilities :: Maybe Value -> Capabilities
+parseCapabilities options =
+  Capabilities {capOtherFileHighlighting = "otherFileHighlighting" `elem` names}
+  where
+    names :: [String]
+    names = fromMaybe [] $ do
+      Object object <- options
+      parseMaybe (\o -> fromMaybe [] <$> o .:? "capabilities") object

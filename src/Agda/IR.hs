@@ -24,8 +24,10 @@ class FromAgdaTCM a b | a -> b where
 -- | IR for IOCTM
 data Response
   = -- non-last responses
-    ResponseHighlightingInfoDirect HighlightingInfos
-  | ResponseHighlightingInfoIndirect FilePath
+    -- the last field is the file that the highlighting is for, if it is not
+    -- the current file (Agda 2.9 and later)
+    ResponseHighlightingInfoDirect HighlightingInfos (Maybe FilePath)
+  | ResponseHighlightingInfoIndirect FilePath (Maybe FilePath)
   | ResponseDisplayInfo DisplayInfo
   | ResponseStatus Bool Bool
   | ResponseClearHighlightingTokenBased
