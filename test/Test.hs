@@ -5,6 +5,7 @@ import Data.Typeable (Typeable)
 import qualified Test.Config as Config
 import qualified Test.Hover as Hover
 import qualified Test.LSP as LSP
+import qualified Test.OtherFile as OtherFile
 import qualified Test.Render as Render
 import qualified Test.ResponseController as ResponseController
 import qualified Test.Smoke as Smoke
@@ -43,6 +44,7 @@ tests = askOption $ \(AlsPathOption alsPath) ->
       LSP.tests alsPath,
       Hover.tests alsPath,
       Config.tests alsPath,
+      OtherFile.tests alsPath,
       Smoke.tests alsPath
 #if defined(wasm32_HOST_ARCH)
     , WASM.tests alsPath
