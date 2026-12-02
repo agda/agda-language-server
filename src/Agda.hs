@@ -123,8 +123,9 @@ start = do
     lift $ setInteractionOutputCallback $ \response -> do
 #if MIN_VERSION_Agda(2,9,0)
       -- highlighting for another file: it is sent only to an agda-mode that
-      -- lists the otherFileHighlighting capability. Any other agda-mode
-      -- would apply it to the current file, so it is dropped instead.
+      -- lists the otherFileHighlighting capability, in raw mode too. Any
+      -- other agda-mode would apply it to the current file, so it is dropped
+      -- instead.
       let forOtherFile = case response of
             Resp_HighlightingInfo _ _ _ _ (Just _) -> True
             _ -> False
@@ -133,7 +134,7 @@ start = do
 #endif
       let raw = optRawResponses (envOptions env)
           canHandle = capOtherFileHighlighting (envCapabilities env)
-      unless (forOtherFile && not canHandle && not raw) $ do
+      unless (forOtherFile && not canHandle) $ do
         resp <- if raw
           then do
             value <- (pure . encodeTCM) response
