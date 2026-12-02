@@ -948,7 +948,7 @@ jobs:
         key: ${{ env.WASM_TOOLCHAIN_KEY }}
 
     - name: Update wasm32 cabal
-      run: wasm32-wasi-cabal update
+      run: bash "$GITHUB_WORKSPACE/als/.github/scripts/update-cabal-index.sh" wasm32-wasi-cabal
 
     # Producer identity: the key previously hashed only Cabal's version,
     # never GHC's, despite GHC being what actually compiles alex/happy.
@@ -999,7 +999,7 @@ jobs:
       id: install-native-utils
       run: |
         echo ">>> Update cabal"
-        ~/.ghc-wasm/cabal/bin/cabal update
+        bash "$GITHUB_WORKSPACE/als/.github/scripts/update-cabal-index.sh" "$HOME/.ghc-wasm/cabal/bin/cabal"
         echo ">>> Install alex and happy"
         mkdir -p ~/.native-utils
         ~/.ghc-wasm/cabal/bin/cabal install \
