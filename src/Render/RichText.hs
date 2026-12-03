@@ -281,8 +281,10 @@ vcat :: [Inlines] -> Inlines
 vcat = Inlines . pure . Vert
 
 -- | Horizontal listing
+-- | Like Agda's 'sep', drops the empty inlines, which would otherwise
+-- leave a space in the text
 sep :: [Inlines] -> Inlines
-sep = Inlines . pure . Horz
+sep = Inlines . pure . Horz . filter (not . null . unInlines)
 
 fsep :: [Inlines] -> Inlines
 fsep = sep

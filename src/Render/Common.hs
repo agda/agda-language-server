@@ -38,6 +38,7 @@ import Agda.Syntax.Common
     RewriteAnn (..),
 #endif
   )
+import Agda.Syntax.TopLevelModuleName.Boot (ModuleNameHash (..))
 import Agda.Utils.Functor ((<&>))
 import Agda.Utils.List1 (toList)
 import qualified Agda.Utils.List1 as List1
@@ -54,7 +55,7 @@ instance Render NameId where
 
 -- | MetaId
 instance Render MetaId where
-  render (MetaId n m) = text $ "_" ++ show n ++ "@" ++ show m
+  render (MetaId n m) = text $ "_" ++ show n ++ "@" ++ show (moduleNameHash m)
 
 #if MIN_VERSION_Agda(2,8,0)
 -- | OriginRelevant
