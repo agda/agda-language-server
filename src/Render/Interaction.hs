@@ -97,7 +97,7 @@ instance (Render a, Render b) => Render (OutputConstraint a b) where
   render (SizeLtSat expr) = "Not empty type of sizes: " <> render expr
   render (FindInstanceOF name expr exprs) =
     let exprs' =
-          (\(q, e, t) -> render q <> "=" <> render e <> " : " <> render t)
+          (\(q, e, t) -> render q <+> "=" <+> render e <> " : " <> render t)
             <$> exprs
      in fsep
           [ "Resolve instance argument ",
