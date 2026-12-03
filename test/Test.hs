@@ -38,7 +38,7 @@ tests = askOption $ \(AlsPathOption alsPath) ->
   testGroup
     "Tests"
     [ SrcLoc.tests,
-      Render.tests,
+      Render.tests alsPath,
       Version.tests,
       ResponseController.tests,
       LSP.tests alsPath,

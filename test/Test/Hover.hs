@@ -2,7 +2,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Hover tests (#68)
-module Test.Hover (tests, copyTree) where
+module Test.Hover (tests, copyTree, runSessionIn) where
 
 import Control.Monad (forM_)
 import Control.Monad.IO.Class

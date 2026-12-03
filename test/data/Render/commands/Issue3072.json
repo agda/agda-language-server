@@ -1,0 +1,8 @@
+[
+ "Cmd_goal_type_context AsIs 0 noRange \"\"",
+ "Cmd_goal_type_context Normalised 0 noRange \"\"",
+ "Cmd_goal_type_context AsIs 1 noRange \"\"",
+ "Cmd_goal_type_context Normalised 1 noRange \"\"",
+ "Cmd_metas AsIs",
+ "Cmd_constraints AsIs"
+]
