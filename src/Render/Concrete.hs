@@ -176,7 +176,7 @@ instance Render ModuleAssignment where
 instance Render LamClause where
   render (LamClause lhs rhs _) =
     sep
-      [ render lhs,
+      [ fsep (fmap render lhs),
         render' rhs
       ]
     where
