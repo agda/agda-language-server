@@ -42,7 +42,11 @@ fixtures =
     "Issue4881a.agda",
     "Issue2368.agda",
     "LockInteractionPoint.agda",
-    "Issue2028-where.agda"
+    "Issue2028-where.agda",
+    "Issue3069.agda",
+    "Issue4949.agda",
+    "Postpone.agda",
+    "RewriteBinders.agda"
   ]
 
 -- | Loads the fixture in ALS, sends its commands, and checks that the plain
