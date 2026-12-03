@@ -52,7 +52,8 @@ fixtures =
     "Issue1353.agda",
     "Issue1365.agda",
     "Issue7777.agda",
-    "Issue8808.agda"
+    "Issue8808.agda",
+    "Extra.agda"
   ]
 
 -- | Loads the fixture in ALS, sends its commands, and checks that the plain
