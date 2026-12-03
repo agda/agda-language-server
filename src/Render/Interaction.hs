@@ -27,12 +27,11 @@ instance (Render a, Render b) => Render (OutputForm a b) where
       [render c, prange r, parens (sep [blockedOn unblock, prPids pids])]
     where
       prPids [] = mempty
-      prPids [pid] = parens $ "belongs to problem" <+> render pid
+      prPids [pid] = "belongs to problem" <+> render pid
       prPids pids' =
-        parens $
-          "belongs to problems"
-            <+> fsep
-              (punctuate "," $ fmap render pids')
+        "belongs to problems"
+          <+> fsep
+            (punctuate "," $ fmap render pids')
 
       comma
         | null pids = mempty
