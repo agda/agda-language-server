@@ -6,6 +6,7 @@ module Render.Interaction where
 import Agda.Interaction.Base
 import Agda.Interaction.Output (OutputConstraint, OutputForm)
 import Agda.Syntax.Internal (Blocker (..))
+import Agda.TypeChecking.Errors (Verbalize (..))
 import Agda.TypeChecking.Monad
 import qualified Data.IntMap as IntMap
 import qualified Data.Map as Map
@@ -112,7 +113,7 @@ instance (Render a, Render b) => Render (OutputConstraint a b) where
   render (CheckLock t lk) =
     "Check lock" <+> render lk <+> "allows" <+> render t
   render (UsableAtMod modality t) =
-    "Is usable at" <+> render modality <+> render t
+    "Is usable at" <+> text (verbalize modality) <+> "modality:" <+> render t
   render (DataSort _name expr) =
     fsep ["Sort", render expr, "allows data/record definitions"]
 
