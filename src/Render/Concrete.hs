@@ -106,7 +106,11 @@ instance Render Expr where
     ExtendedLam range _ pes -> lambda <+> bracesAndSemicolons (fmap render (toList pes))
     Fun _ e1 e2 ->
       sep
+#if MIN_VERSION_Agda(2,8,0)
+        [ render (getModality e1) <+> render e1 <+> arrow,
+#else
         [ renderCohesion e1 (renderQuantity e1 (render e1)) <+> arrow,
+#endif
           render e2
         ]
     Pi tel e ->
