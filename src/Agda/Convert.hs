@@ -516,7 +516,7 @@ renderResponseContext ii (ResponseContextEntry n x (Arg ai expr) letv nis) = wit
     let rawType = show $ align 10 [(rawAttribute ++ rawCtxName, ":" <+> rawExpr <+> parenSep extras)]
     -- rendered
     renderedExpr <- renderATop expr
-    let renderedType = (renderedCtxName <> renderedAttribute) Render.<+> ":" Render.<+> renderedExpr Render.<+> parenSep2 extras2
+    let renderedType = (renderedAttribute <> renderedCtxName) Render.<+> ":" Render.<+> renderedExpr Render.<+> parenSep2 extras2
     -- (Render.fsep $ Render.punctuate "," extras)
 
     -- result
