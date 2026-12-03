@@ -47,7 +47,8 @@ fixtures =
     "Issue4949.agda",
     "Postpone.agda",
     "RewriteBinders.agda",
-    "Issue7807.agda"
+    "Issue7807.agda",
+    "InstanceMeta.agda"
   ]
 
 -- | Loads the fixture in ALS, sends its commands, and checks that the plain
