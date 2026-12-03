@@ -27,7 +27,11 @@ instance Render PositionWithoutFile where
 
 instance Render IntervalWithoutFile where
 #if MIN_VERSION_Agda(2,8,0)
-  render (Interval () s e) = start <> "-" <> end
+  -- Like Agda 2.8+, '.' between line and column, and only the start when
+  -- the interval is empty
+  render (Interval () s e)
+    | s == e = start
+    | otherwise = start <> "-" <> end
 #else
   render (Interval s e) = start <> "-" <> end
 #endif
@@ -37,11 +41,18 @@ instance Render IntervalWithoutFile where
       sc = posCol s
       ec = posCol e
 
-      start = render sl <> "," <> render sc
+      separator :: Inlines
+#if MIN_VERSION_Agda(2,8,0)
+      separator = "."
+#else
+      separator = ","
+#endif
+
+      start = render sl <> separator <> render sc
 
       end
         | sl == el = render ec
-        | otherwise = render el <> "," <> render ec
+        | otherwise = render el <> separator <> render ec
 
 instance (Render a) => Render (Interval' (Strict.Maybe a)) where
 #if MIN_VERSION_Agda(2,8,0)
