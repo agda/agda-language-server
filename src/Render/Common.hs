@@ -40,6 +40,7 @@ import Agda.Syntax.Common
   )
 import Agda.Syntax.TopLevelModuleName.Boot (ModuleNameHash (..))
 import Agda.Utils.Functor ((<&>))
+import Agda.Utils.List (lastMaybe)
 import Agda.Utils.List1 (toList)
 import qualified Agda.Utils.List1 as List1
 import qualified Agda.Utils.Null as Agda
@@ -173,8 +174,16 @@ renderHiding a parensF =
     NotHidden -> parensF
 
 renderRelevance :: (LensRelevance a) => a -> Inlines -> Inlines
-renderRelevance a d =
-  if show d == "_" then d else render (getRelevance a) <> d
+-- | From 'prettyRelevance': a space after the relevance, unless it ends in @.@
+#if MIN_VERSION_Agda(2,8,0)
+renderRelevance a d
+  | lastMaybe (toPlainText r) == Just '.' = r <> d
+  | otherwise = r <+> d
+  where
+    r = render (getRelevance a)
+#else
+renderRelevance a d = render (getRelevance a) <> d
+#endif
 
 renderQuantity :: (LensQuantity a) => a -> Inlines -> Inlines
 renderQuantity a d =
