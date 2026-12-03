@@ -81,7 +81,11 @@ instance (Render a, Render b) => Render (OutputConstraint a b) where
   render (TypedAssign name expr1 expr2) =
     render name <> " := " <> render expr1 <> " :? " <> render expr2
   render (PostponedCheckArgs name exprs expr1 expr2) =
-    let exprs' = fmap (parens . render) exprs
+    -- Like Agda, parenthesize only the arguments that print with a space
+    let paren e =
+          let d = render e
+           in mparens (any (`elem` [' ', '\n']) (toPlainText d)) d
+        exprs' = fmap paren exprs
      in render name
           <> " := "
           <> parens ("_ : " <> render expr1)
