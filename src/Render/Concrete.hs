@@ -535,7 +535,7 @@ instance Render Declaration where
           <+> render p
       Mutual _ ds -> namedBlock "mutual" ds
       InterleavedMutual _ ds -> namedBlock "interleaved mutual" ds
-      LoneConstructor _ ds -> namedBlock "constructor" ds
+      LoneConstructor _ ds -> namedBlock "data _ where" ds
       Abstract _ ds -> namedBlock "abstract" ds
       Private _ _ ds -> namedBlock "private" ds
       InstanceB _ ds -> namedBlock "instance" ds
@@ -618,7 +618,7 @@ instance Render Declaration where
       Opaque _ ds ->
         namedBlock "opaque" ds
       Unfolding _ xs ->
-        fsep ("unfolding" : fmap render xs)
+        "unfolding" <+> braces (fsep (punctuate ";" (fmap render xs)))
     where
 
       namedBlock s ds =
@@ -700,9 +700,9 @@ instance Render Pragma where
     hsep ["REWRITE", hsep $ fmap render xs]
 #if MIN_VERSION_Agda(2,8,0)
   render (CompilePragma _ b x e) =
-    hsep [ "COMPILE", render (rangedThing b), render x, textNonEmpty e ]
+    hsep [ "COMPILE", text (T.unpack (rangedThing b)), render x, textNonEmpty e ]
   render (ForeignPragma _ b s) =
-    vcat $ hsep [ "FOREIGN", render (rangedThing b) ] : map text (lines s)
+    vcat $ hsep [ "FOREIGN", text (T.unpack (rangedThing b)) ] : map text (lines s)
 #else
   render (CompilePragma _ b x e) =
     hsep ["COMPILE", text (rangedThing b), render x, text e]
@@ -729,8 +729,8 @@ instance Render Pragma where
       Terminating -> "TERMINATING"
       TerminationMeasure _ x -> hsep ["MEASURE", render x]
   render (NoCoverageCheckPragma _) = "NON_COVERING"
-  render (WarningOnUsage _ nm str) = hsep ["WARNING_ON_USAGE", render nm, text $ T.unpack str]
-  render (WarningOnImport _ str) = hsep ["WARNING_ON_IMPORT", text $ T.unpack str]
+  render (WarningOnUsage _ nm str) = hsep ["WARNING_ON_USAGE", render nm, text $ show str]
+  render (WarningOnImport _ str) = hsep ["WARNING_ON_IMPORT", text $ show str]
   render (CatchallPragma _) = "CATCHALL"
   render (DisplayPragma _ lhs rhs) = "DISPLAY" <+> fsep [render lhs <+> "=", render rhs]
   render (NoPositivityCheckPragma _) = "NO_POSITIVITY_CHECK"
