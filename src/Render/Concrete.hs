@@ -393,7 +393,7 @@ instance Render LHSCore where
       then doc
       else sep $ parens doc : fmap (parens . render) ps
     where
-      doc = sep $ render h : fmap (("|" <+>) . render) (toList wps)
+      doc = sep $ toList (render h <$ wps)
   render (LHSEllipsis r p) = "..."
 
 instance Render ModuleApplication where
@@ -744,7 +744,7 @@ instance Render Pragma where
   render (OverlapPragma _ x m) = hsep [render m, render x]
 
 instance Render Fixity where
-  render (Fixity _ Unrelated _) = __IMPOSSIBLE__
+  render (Fixity _ Unrelated _) = mempty
   render (Fixity _ (Related d) ass) = s <+> text (toStringWithoutDotZero d)
     where
       s = case ass of
@@ -762,7 +762,7 @@ instance Render NotationPart where
 instance Render Fixity' where
   render (Fixity' fix nota _)
     | nota == noNotation = render fix
-    | otherwise = "syntax" <+> render nota
+    | otherwise = "syntax" <+> mconcat (map render nota)
 
 -- | Arg
 instance (Render a) => Render (Arg a) where
