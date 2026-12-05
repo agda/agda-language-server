@@ -6,6 +6,7 @@
 module Render.Concrete where
 
 import Agda.Syntax.Common
+import Agda.Syntax.Common.Pretty (prettyShow)
 import Agda.Syntax.Concrete
 import Agda.Syntax.Concrete.Pretty (NamedBinding (..), Tel (..), isLabeled)
 import Agda.Utils.Float (toStringWithoutDotZero)
@@ -31,8 +32,8 @@ import qualified Agda.Syntax.Common.Aspect as Asp
 --------------------------------------------------------------------------------
 
 instance (Render a) => Render (TacticAttribute' a) where
-  render (TacticAttribute t) =
-    ifNull (render t) empty $ \d -> "@" <> parens ("tactic" <+> d)
+  render (TacticAttribute Nothing) = mempty
+  render (TacticAttribute (Just t)) = "@" <> parens ("tactic" <> " " <> render t)
 
 instance (Render a) => Render (Ranged a) where
   render = render . rangedThing
@@ -103,7 +104,7 @@ instance Render Expr where
     Lam _ bs (AbsurdLam _ h) -> lambda <+> fsep (fmap render (toList bs)) <+> absurd h
     Lam _ bs e -> sep [lambda <+> fsep (fmap render (toList bs)) <+> arrow, render e]
     AbsurdLam _ h -> lambda <+> absurd h
-    ExtendedLam range _ pes -> lambda <+> bracesAndSemicolons (fmap render (toList pes))
+    ExtendedLam range e pes -> lambda <+> renderErased e (bracesAndSemicolons (fmap render (toList pes)))
     Fun _ e1 e2 ->
       sep
 #if MIN_VERSION_Agda(2,8,0)
@@ -163,7 +164,7 @@ instance Render Expr where
     KnownIdent _ q -> render q
     where
       absurd NotHidden = "()"
-      absurd Instance {} = "{{}}"
+      absurd Instance {} = dbraces mempty
       absurd Hidden = "{}"
 
 --------------------------------------------------------------------------------
@@ -266,6 +267,13 @@ instance Render NamedBinding where
 
 #endif
 
+#if MIN_VERSION_Agda(2,9,0)
+renderFiniteness :: BoundName -> Inlines -> Inlines
+renderFiniteness name
+  | bnameIsFinite name = ("@finite" <+>)
+  | otherwise = id
+#endif
+
 renderTactic :: BoundName -> Inlines -> Inlines
 renderTactic = renderTactic' . bnameTactic
 
@@ -288,8 +296,15 @@ instance Render TypedBinding where
     fsep
       [ renderRelevance y $
           renderHiding y parens $
+#if MIN_VERSION_Agda(2,9,0)
+            renderFiniteness (binderName $ namedArg y) $
+#endif
             renderCohesion y $
               renderQuantity y $
+                (render (getLock y) <+>) $
+#if MIN_VERSION_Agda(2,8,0)
+                (render (getModalPolarity y) <+>) $
+#endif
                 renderTactic (binderName $ namedArg y) $
 #if MIN_VERSION_Agda(2,9,0)
                   (render (getRewriteAnn y) <+>) $
@@ -323,7 +338,7 @@ smashTel
       : TBind _ ys e'
       : tel
     )
-    | show e == show e' = smashTel (TBind r (fromList (toList xs ++ toList ys)) e : tel)
+    | prettyShow e == prettyShow e' = smashTel (TBind r (fromList (toList xs ++ toList ys)) e : tel)
 smashTel (b : tel) = b : smashTel tel
 smashTel [] = []
 

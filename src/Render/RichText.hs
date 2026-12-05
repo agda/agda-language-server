@@ -51,6 +51,7 @@ import qualified Agda.Utils.Null as Agda
 import Agda.Utils.Suffix (toSubscriptDigit)
 import Data.Aeson (ToJSON (toJSON), Value (Null))
 import Data.Foldable (toList)
+import Data.List (intercalate)
 import Data.Sequence (Seq (..))
 import qualified Data.Sequence as Seq
 import qualified Data.Strict.Maybe as Strict
@@ -197,7 +198,7 @@ toPlainText = concatMap inline . toList . unInlines
     inline (Link _ xs _) = toPlainText xs
     inline (Hole i) = "?" ++ show i
     inline (Horz xs) = unwords (map toPlainText xs)
-    inline (Vert xs) = unlines (map toPlainText xs)
+    inline (Vert xs) = intercalate "\n" (map toPlainText xs)
     inline (Parn x) = "(" <> toPlainText x <> ")"
     inline (PrHz xs) = "(" <> unwords (map toPlainText xs) <> ")"
 
