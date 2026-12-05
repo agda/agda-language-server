@@ -18,12 +18,20 @@ instance Render RangeFile where
 --------------------------------------------------------------------------------
 
 instance (Render a) => Render (Position' (Strict.Maybe a)) where
-  render (Pn Strict.Nothing _ l c) = render l <> "," <> render c
+  render (Pn Strict.Nothing _ l c) = render l <> lineColumnSeparator <> render c
   render (Pn (Strict.Just f) _ l c) =
-    render f <> ":" <> render l <> "," <> render c
+    render f <> ":" <> render l <> lineColumnSeparator <> render c
 
 instance Render PositionWithoutFile where
-  render (Pn () _ l c) = render l <> "," <> render c
+  render (Pn () _ l c) = render l <> lineColumnSeparator <> render c
+
+-- | Like Agda 2.8+, '.' between line and column
+lineColumnSeparator :: Inlines
+#if MIN_VERSION_Agda(2,8,0)
+lineColumnSeparator = "."
+#else
+lineColumnSeparator = ","
+#endif
 
 instance Render IntervalWithoutFile where
 #if MIN_VERSION_Agda(2,8,0)
