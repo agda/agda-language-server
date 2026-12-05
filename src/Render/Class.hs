@@ -22,6 +22,7 @@ import qualified Agda.Syntax.Common.Pretty as Doc
 
 import Data.Int (Int32)
 import Data.Text (Text)
+import qualified Data.Text as Text
 import Data.Word (Word32)
 import GHC.Exts (IsList (toList))
 import Render.RichText
@@ -32,9 +33,12 @@ import Render.RichText
 class Render a where
   render :: a -> Inlines
   renderPrec :: Int -> a -> Inlines
+  -- | Like Agda's 'prettyList': how a list of this type is rendered
+  renderList :: [a] -> Inlines
 
   render = renderPrec 0
   renderPrec = const render
+  renderList xs = "[" <> fsep (punctuate "," (fmap render xs)) <> "]"
 
 -- | Rendering undersome context
 -- class RenderTCM a where
@@ -75,7 +79,7 @@ instance Render Bool where
   render = text . show
 
 instance Render Text where
-  render = text . show
+  render = text . Text.unpack
 
 instance Render Doc where
   render = text . Doc.render
@@ -85,7 +89,7 @@ instance (Render a) => Render (Maybe a) where
   renderPrec p (Just x) = renderPrec p x
 
 instance (Render a) => Render [a] where
-  render xs = "[" <> fsep (punctuate "," (fmap render xs)) <> "]"
+  render = renderList
 
 instance (Render a) => Render (List1 a) where
   render = render . toList

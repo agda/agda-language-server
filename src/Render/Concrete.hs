@@ -418,6 +418,7 @@ instance Render DoStmt where
   render (DoLet _ ds) = "let" <+> vcat (render <$> toList ds)
 
 instance Render Declaration where
+  renderList = vcat . fmap render
   render d =
     case d of
       TypeSig i tac x e ->
@@ -753,6 +754,7 @@ instance Render Fixity where
         NonAssoc -> "infix"
 
 instance Render NotationPart where
+  renderList = mconcat . fmap render
   render = \case
     IdPart x -> text $ rangedThing x
     HolePart {} -> "_"
@@ -782,6 +784,7 @@ instance (Render e) => Render (Named NamedName e) where
     | otherwise = renderPrec p e
 
 instance Render Pattern where
+  renderList = fsep . fmap render
   render = \case
     IdentP _ x -> render x
     AppP p1 p2 -> fsep [render p1, render p2]
