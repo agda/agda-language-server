@@ -8,6 +8,7 @@ import Agda.Interaction.Output (OutputConstraint, OutputForm)
 import Agda.Syntax.Internal (Blocker (..))
 import Agda.TypeChecking.Errors (Verbalize (..))
 import Agda.TypeChecking.Monad
+import qualified Agda.Utils.Null as Null
 import qualified Data.IntMap as IntMap
 import qualified Data.Map as Map
 import qualified Data.Set as Set
@@ -25,8 +26,12 @@ import Render.TypeChecking ()
 instance (Render a, Render b) => Render (OutputForm a b) where
   render (OutputForm r pids unblock c) =
     fsep
-      [render c, prange r, parens (sep [blockedOn unblock, prPids pids])]
+      [render c, prange r, parensNonEmpty (sep [blockedOn unblock, prPids pids])]
     where
+      parensNonEmpty :: Inlines -> Inlines
+      parensNonEmpty d
+        | Null.null d = mempty
+        | otherwise = parens d
       prPids [] = mempty
       prPids [pid] = "belongs to problem" <+> render pid
       prPids pids' =

@@ -31,5 +31,9 @@ instance Render C.QName where
 instance Render A.Name where
   render = render . A.nameConcrete
 
+-- Like Agda, prints the original concrete name, not the possibly renamed one
+-- (#4735)
 instance Render A.QName where
-  render = hcat . punctuate "." . fmap render . Agda.toList . A.qnameToList
+  render = hcat . punctuate "." . fmap render . Agda.toList . A.qnameToList . useCanonical
+    where
+      useCanonical q = q {A.qnameName = (A.qnameName q) {A.nameConcrete = A.nameCanonical (A.qnameName q)}}
