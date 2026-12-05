@@ -1,7 +1,0 @@
-[
- "Cmd_infer_toplevel AsIs \"module\"",
- "Cmd_infer_toplevel AsIs \"R\"",
- "Cmd_infer_toplevel AsIs \"F\"",
- "Cmd_metas AsIs",
- "Cmd_constraints AsIs"
-]

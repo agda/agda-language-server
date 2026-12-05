@@ -1,6 +1,0 @@
-[
- "Cmd_infer_toplevel AsIs \"prf8\"",
- "Cmd_infer_toplevel AsIs \"prf65k\"",
- "Cmd_metas AsIs",
- "Cmd_constraints AsIs"
-]
