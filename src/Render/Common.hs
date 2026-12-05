@@ -186,8 +186,7 @@ renderRelevance a d = render (getRelevance a) <> d
 #endif
 
 renderQuantity :: (LensQuantity a) => a -> Inlines -> Inlines
-renderQuantity a d =
-  if show d == "_" then d else render (getQuantity a) <+> d
+renderQuantity a d = render (getQuantity a) <+> d
 
 instance Render Lock where
   render = \case

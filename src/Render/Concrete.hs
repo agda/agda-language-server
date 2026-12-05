@@ -348,7 +348,7 @@ instance Render RHS where
 
 instance Render WhereClause where
   render NoWhere = mempty
-  render (AnyWhere _range [Module _ _ x [] ds])
+  render (AnyWhere _range [Module _ NotErased {} x [] ds])
     | isNoName (unqualify x) =
         vcat ["where", vcat $ fmap render ds]
   render (AnyWhere _range ds) = vcat ["where", vcat $ fmap render ds]
@@ -422,7 +422,11 @@ instance Render Declaration where
     case d of
       TypeSig i tac x e ->
         sep
-          [ renderTactic' tac $ renderRelevance i $ renderCohesion i $ renderQuantity i $ render x <+> ":",
+          [ renderTactic' tac $ renderRelevance i $ renderCohesion i $ renderQuantity i $
+#if MIN_VERSION_Agda(2,8,0)
+              (render (getModalPolarity i) <+>) $
+#endif
+              render x <+> ":",
             render e
           ]
 #if MIN_VERSION_Agda(2,8,0)
@@ -471,11 +475,11 @@ instance Render Declaration where
             render wh
           ]
 #endif
-      DataSig _ _er x tel e ->
+      DataSig _ er x tel e ->
         fsep
           [ hsep
               [ "data",
-                render x,
+                renderErased er (render x),
                 fcat (fmap render tel)
               ],
             hsep
@@ -483,11 +487,11 @@ instance Render Declaration where
                 render e
               ]
           ]
-      Data _ _er x tel e cs ->
+      Data _ er x tel e cs ->
         fsep
           [ hsep
               [ "data",
-                render x,
+                renderErased er (render x),
                 fcat (fmap render tel)
               ],
             hsep
@@ -507,11 +511,11 @@ instance Render Declaration where
             "where",
             vcat $ fmap render cs
           ]
-      RecordSig _ _er x tel e ->
+      RecordSig _ er x tel e ->
         sep
           [ hsep
               [ "record",
-                render x,
+                renderErased er (render x),
                 fcat (fmap render tel)
               ],
             hsep
@@ -539,11 +543,11 @@ instance Render Declaration where
       Postulate _ ds -> namedBlock "postulate" ds
       Primitive _ ds -> namedBlock "primitive" ds
       Generalize _ ds -> namedBlock "variable" ds
-      Module _ _er x tel ds ->
+      Module _ er x tel ds ->
         fsep
           [ hsep
               [ "module",
-                render x,
+                renderErased er (render x),
                 fcat (fmap render tel),
                 "where"
               ],
