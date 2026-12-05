@@ -17,7 +17,7 @@ import Agda.Syntax.Common
 
     MetaId (MetaId),
     NameId (..),
-    Named (namedThing),
+    Named (..),
     OverlapMode (..),
 
     Quantity (..),
@@ -203,10 +203,16 @@ renderCohesion a d =
 
 --------------------------------------------------------------------------------
 
-instance (Render p, Render e) => Render (RewriteEqn' qn nm p e) where
+instance (Render nm, Render p, Render e) => Render (RewriteEqn' qn nm p e) where
   render = \case
     Rewrite es -> prefixedThings (text "rewrite") (render . snd <$> toList es)
-    Invert _ pes -> prefixedThings (text "invert") (toList pes <&> (\(p, e) -> render p <+> "<-" <+> render e) . namedThing)
+    Invert _ pes -> prefixedThings (text "with") (namedWith <$> toList pes)
+      where
+        namedWith (Named nm (p, e)) =
+          let patexp = render p <+> "<-" <+> render e
+           in case nm of
+                Nothing -> patexp
+                Just n -> render n <+> ":" <+> patexp
     LeftLet pes  -> prefixedThings (text "using") [render p <+> "<-" <+> render e | (p, e) <- List1.toList pes]
 
 prefixedThings :: Inlines -> [Inlines] -> Inlines
