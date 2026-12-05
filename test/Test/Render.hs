@@ -21,11 +21,12 @@ import System.FilePath (dropExtension, (</>))
 import Test.Hover (copyTree, runSessionIn)
 import Test.LSP (runIOTCM, withTempDir)
 import Test.Tasty.HUnit
+import qualified Test.Render.Trees as Trees
 #endif
 
 tests :: FilePath -> TestTree
 #if MIN_VERSION_Agda(2,9,0)
-tests alsPath = testGroup "Render" (map (sessionCase alsPath) fixtures)
+tests alsPath = testGroup "Render" (Trees.tests : map (sessionCase alsPath) fixtures)
 
 -- | The fixtures under test/data/Render/fixtures that the real-session
 -- tests load, each with its commands in test/data/Render/commands
