@@ -1,6 +1,0 @@
-[
- "Cmd_infer_toplevel AsIs \"use-tactic\"",
- "Cmd_infer_toplevel AsIs \"three\"",
- "Cmd_metas AsIs",
- "Cmd_constraints AsIs"
-]
