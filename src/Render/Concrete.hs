@@ -267,12 +267,10 @@ instance Render NamedBinding where
 
 #endif
 
-#if MIN_VERSION_Agda(2,9,0)
 renderFiniteness :: BoundName -> Inlines -> Inlines
 renderFiniteness name
   | bnameIsFinite name = ("@finite" <+>)
   | otherwise = id
-#endif
 
 renderTactic :: BoundName -> Inlines -> Inlines
 renderTactic = renderTactic' . bnameTactic
@@ -296,9 +294,7 @@ instance Render TypedBinding where
     fsep
       [ renderRelevance y $
           renderHiding y parens $
-#if MIN_VERSION_Agda(2,9,0)
             renderFiniteness (binderName $ namedArg y) $
-#endif
             renderCohesion y $
               renderQuantity y $
                 (render (getLock y) <+>) $
