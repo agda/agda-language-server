@@ -7,7 +7,7 @@ module Test.Render.Trees (tests) where
 
 import Test.Tasty
 
-#if MIN_VERSION_Agda(2,9,0)
+#if MIN_VERSION_Agda(2,8,0)
 import Agda.Syntax.Common.Pretty (prettyShow)
 import Render.Class (render)
 import Render.RichText (toPlainText)
@@ -16,7 +16,7 @@ import Test.Tasty.HUnit
 #endif
 
 tests :: TestTree
-#if MIN_VERSION_Agda(2,9,0)
+#if MIN_VERSION_Agda(2,8,0)
 tests = testGroup "collected trees" (map check cases)
 
 -- | The plain text of ALS's rendering of the tree is Agda's text for it, up
