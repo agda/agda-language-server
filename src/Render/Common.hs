@@ -198,8 +198,7 @@ renderErased :: Erased -> Inlines -> Inlines
 renderErased = renderQuantity . asQuantity
 
 renderCohesion :: (LensCohesion a) => a -> Inlines -> Inlines
-renderCohesion a d =
-  if show d == "_" then d else render (getCohesion a) <+> d
+renderCohesion a d = render (getCohesion a) <+> d
 
 --------------------------------------------------------------------------------
 
