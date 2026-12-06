@@ -107,7 +107,7 @@ lhs :: C.LHS
 lhs = C.LHS p [] []
 
 clause :: C.LamClause
-clause = C.LamClause [p] (C.RHS x) NoCatchall
+clause = C.LamClause [p] (C.RHS x) noCatchall
 
 imp :: C.ImportDirective
 imp = ImportDirective noRange UseEverything [] [] Nothing
@@ -131,8 +131,8 @@ rf :: RangeFile
 rf = mkRangeFile path Nothing
 
 r1, r2 :: Range
-r1 = intervalToRange (Strict.Just rf) (Interval () (Pn () 1 1 1) (Pn () 3 1 3))
-r2 = intervalToRange (Strict.Just rf) (Interval () (Pn () 5 2 1) (Pn () 8 2 4))
+r1 = intervalToRange (Strict.Just rf) (ival () (Pn () 1 1 1) (Pn () 3 1 3))
+r2 = intervalToRange (Strict.Just rf) (ival () (Pn () 5 2 1) (Pn () 8 2 4))
 
 kw :: KwRange
 kw = kwRange (noRange :: Range)
@@ -157,6 +157,91 @@ oc = OfType x y
 
 modInfo :: Modality -> ArgInfo
 modInfo m = setModality m defaultArgInfo
+
+-- Version helpers: one per constructor or field whose shape differs between
+-- the Agda versions, so that a tree using it is written once for all of them.
+
+type CatchallFlag = Catchall
+type PolarityFlag = PolarityModality
+
+knownAsp :: Asp.Aspects
+knownAsp = asp
+
+doBlock :: L1.List1 C.DoStmt -> C.Expr
+doBlock = C.DoBlock kw Nothing
+
+idiom :: [C.Expr] -> C.Expr
+idiom = C.IdiomBrackets noRange Nothing
+
+dotP :: C.Expr -> C.Pattern
+dotP = C.DotP kw noRange C.CouldBeProjectionPattern
+
+rewriteAnn :: ArgInfo -> ArgInfo
+rewriteAnn = setRewriteAnn (IsRewrite noRange)
+
+funClause :: ArgInfo -> C.LHS -> C.RHS -> C.WhereClause -> CatchallFlag -> C.Declaration
+funClause = C.FunClause
+
+open_ :: C.QName -> C.ImportDirective -> C.Declaration
+open_ = C.Open kw
+
+doOpen :: C.OpenShortHand
+doOpen = C.DoOpen kw
+
+ne :: [a] -> L1.List1 a
+ne = L1.fromList
+
+noCatchall, yesCatchall :: CatchallFlag
+noCatchall = NoCatchall
+yesCatchall = YesCatchall noRange
+
+relevantI, irrelevantI, shapeIrrI, irrelevantDot, irrel :: Relevance
+relevantI = Relevant ORelInferred
+irrelevantI = Irrelevant OIrrInferred
+shapeIrrI = ShapeIrrelevant OShIrrInferred
+irrelevantDot = Irrelevant (OIrrIrr noRange)
+irrel = irrelevant
+
+modality :: Relevance -> Quantity -> Cohesion -> PolarityFlag -> Modality
+modality = Modality
+
+polMixed, polNeg, polPos, polSPos, polUnused :: PolarityFlag
+polMixed = withStandardLock MixedPolarity
+polNeg = withStandardLock Negative
+polPos = withStandardLock Positive
+polSPos = withStandardLock StrictlyPositive
+polUnused = withStandardLock UnusedPolarity
+
+setPol :: LensModalPolarity a => PolarityFlag -> a -> a
+setPol = setModalPolarity
+
+recE :: Range -> C.RecordAssignments -> C.Expr
+recE = C.Rec kw
+
+recUpd :: Range -> C.Expr -> [C.FieldAssignment] -> C.Expr
+recUpd = C.RecUpdate kw
+
+recP :: Range -> [C.FieldAssignment' C.Pattern] -> C.Pattern
+recP = C.RecP kw
+
+dotE, ddotE :: C.Expr -> C.Expr
+dotE = C.Dot kw
+ddotE = C.DoubleDot kw
+
+binder :: Maybe C.Pattern -> C.BoundName -> C.Binder
+binder mp = C.Binder mp UserBinderName
+
+sectionApp :: C.Telescope -> C.QName -> [C.Expr] -> C.ModuleApplication
+sectionApp = C.SectionApp noRange
+
+occ :: Occurrence -> Ranged Occurrence
+occ = Ranged noRange
+
+ignoredErr :: TCErr
+ignoredErr = GenericException "ignored"
+
+ival :: a -> Position' () -> Position' () -> Interval' a
+ival = Interval
 
 -- This list is the complete runtime collection. Helpers only abbreviate trees.
 cases :: [Case]
@@ -205,19 +290,19 @@ cases =
       (C.RawApp noRange (L2.List2 x app [C.Paren noRange app]))
   , Case "expr-opapp"
       "qualified operator with ordinary arguments; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.OpApp noRange op amb (L1.fromList [opArg x, opArg app]))
+      (C.OpApp noRange op amb (ne [opArg x, opArg app]))
   , Case "expr-knownop-empty"
       "KnownOpApp with empty highlighting aspects; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.KnownOpApp mempty noRange op amb (L1.fromList [opArg x, opArg y]))
+      (C.KnownOpApp mempty noRange op amb (ne [opArg x, opArg y]))
   , Case "expr-knownop-aspect"
       "KnownOpApp with nonempty highlighting; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.KnownOpApp (asp) noRange op amb (L1.fromList [opArg x, opArg y]))
+      (C.KnownOpApp knownAsp noRange op amb (ne [opArg x, opArg y]))
   , Case "expr-with-one"
       "WithApp one; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.WithApp noRange app (L1.singleton x))
+      (C.WithApp noRange app (ne [x]))
   , Case "expr-with-many"
       "WithApp several, compound child; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.WithApp noRange x (L1.fromList [app,y]))
+      (C.WithApp noRange x (ne [app,y]))
   , Case "expr-hidden"
       "HiddenArg unnamed; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
       (C.HiddenArg noRange (Named Nothing app))
@@ -241,13 +326,13 @@ cases =
       (C.ExtendedLam noRange defaultErased (L1.singleton clause))
   , Case "expr-extended-erased"
       "ExtendedLam erasure printed only by Agda / multiple clauses; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.ExtendedLam noRange (Erased Q0Inferred) (L1.fromList [clause,C.LamClause [] C.AbsurdRHS NoCatchall]))
+      (C.ExtendedLam noRange (Erased Q0Inferred) (L1.fromList [clause,C.LamClause [] C.AbsurdRHS noCatchall]))
   , Case "expr-fun"
       "Fun default modality / compound left and nested right; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
       (C.Fun noRange (defaultArg app) (C.Fun noRange (defaultArg x) y))
   , Case "expr-fun-modality"
       "Fun full modality printed before hidden domain; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.Fun noRange (Arg (setHiding Hidden (modInfo (Modality irrelevant (Quantity0 Q0Inferred) Flat (withStandardLock Positive)))) app) y)
+      (C.Fun noRange (Arg (setHiding Hidden (modInfo (modality irrel (Quantity0 Q0Inferred) Flat polPos))) app) y)
   , Case "expr-pi"
       "Pi one typed domain; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
       (C.Pi (L1.singleton (tb x)) y)
@@ -262,7 +347,7 @@ cases =
       (C.Paren noRange app)
   , Case "expr-do"
       "DoBlock unqualified one statement; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.DoBlock kw Nothing (L1.singleton (C.DoThen x)))
+      (doBlock (L1.singleton (C.DoThen x)))
   , Case "expr-do-qualified"
       "DoBlock qualified several statements; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
       (C.DoBlock kw (Just (q "M")) (L1.fromList [C.DoBind noRange p app [clause],C.DoThen y]))
@@ -271,31 +356,31 @@ cases =
       (C.As noRange (n "a") app)
   , Case "expr-dot"
       "Dot compound child; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.Dot kw app)
+      (dotE app)
   , Case "expr-doubledot"
       "DoubleDot compound child; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.DoubleDot kw app)
+      (ddotE app)
   , Case "expr-absurd"
       "Absurd; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
       (C.Absurd noRange)
   , Case "expr-rec-empty"
       "Rec empty braces; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.Rec kw noRange [])
+      (recE noRange [])
   , Case "expr-rec-one"
       "Rec single field / Left assignment; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.Rec kw noRange [Left (C.FieldAssignment (n "f") app)])
+      (recE noRange [Left (C.FieldAssignment (n "f") app)])
   , Case "expr-rec-many"
       "Rec several mixed assignments / Right assignment; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.Rec kw noRange [Left (C.FieldAssignment (n "f") x),Right (C.ModuleAssignment (q "M") [app,y] imp)])
+      (recE noRange [Left (C.FieldAssignment (n "f") x),Right (C.ModuleAssignment (q "M") [app,y] imp)])
   , Case "expr-update-empty"
       "RecUpdate empty fields; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.RecUpdate kw noRange app [])
+      (recUpd noRange app [])
   , Case "expr-update-one"
       "RecUpdate singleton field; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.RecUpdate kw noRange x [C.FieldAssignment (n "f") app])
+      (recUpd noRange x [C.FieldAssignment (n "f") app])
   , Case "expr-update-many"
       "RecUpdate several fields; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.RecUpdate kw noRange app [C.FieldAssignment (n "f") x,C.FieldAssignment (n "g") y])
+      (recUpd noRange app [C.FieldAssignment (n "f") x,C.FieldAssignment (n "g") y])
   , Case "expr-quote"
       "Quote; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
       (C.Quote noRange)
@@ -349,55 +434,55 @@ cases =
       (C.Lam noRange (L1.singleton lb) (C.AbsurdLam noRange (Instance NoOverlap)))
   , Case "expr-idiom-empty-plain"
       "IdiomBrackets empty / plain; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.IdiomBrackets noRange Nothing [])
+      (idiom [])
   , Case "expr-idiom-empty-qualified"
       "IdiomBrackets empty / qualified; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
       (C.IdiomBrackets noRange (Just (q "M")) [])
   , Case "expr-idiom-one-plain"
       "IdiomBrackets one / plain; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.IdiomBrackets noRange Nothing [app])
+      (idiom [app])
   , Case "expr-idiom-one-qualified"
       "IdiomBrackets one / qualified; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
       (C.IdiomBrackets noRange (Just (q "M")) [app])
   , Case "expr-idiom-many-plain"
       "IdiomBrackets many / plain; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.IdiomBrackets noRange Nothing [app,x,y])
+      (idiom [app,x,y])
   , Case "expr-idiom-many-qualified"
       "IdiomBrackets many / qualified; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
       (C.IdiomBrackets noRange (Just (q "M")) [app,x,y])
   , Case "expr-section-beginning"
       "prettyOpApp/prOp/merge beginning; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange op amb (L1.fromList [na (Placeholder Beginning),opArg y]))
+      (C.OpApp noRange op amb (ne [na (Placeholder Beginning),opArg y]))
   , Case "expr-section-end"
       "prettyOpApp/prOp/merge end; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange op amb (L1.fromList [opArg x,na (Placeholder End)]))
+      (C.OpApp noRange op amb (ne [opArg x,na (Placeholder End)]))
   , Case "expr-section-middle"
       "prettyOpApp/prOp/merge middle; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange op amb (L1.fromList [na (Placeholder Middle),opArg y]))
+      (C.OpApp noRange op amb (ne [na (Placeholder Middle),opArg y]))
   , Case "expr-section-both"
       "prettyOpApp/prOp/merge both; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange op amb (L1.fromList [na (Placeholder Beginning),na (Placeholder End)]))
+      (C.OpApp noRange op amb (ne [na (Placeholder Beginning),na (Placeholder End)]))
   , Case "expr-section-end-left-empty"
       "prettyOpApp/prOp/merge end-left-empty; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange (C.QName (parts [C.Hole])) amb (L1.fromList [na (Placeholder End)]))
+      (C.OpApp noRange (C.QName (parts [C.Hole])) amb (ne [na (Placeholder End)]))
   , Case "expr-section-middle-both-empty"
       "prettyOpApp/prOp/merge middle-both-empty; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange (C.QName (parts [C.Hole])) amb (L1.fromList [na (Placeholder Middle)]))
+      (C.OpApp noRange (C.QName (parts [C.Hole])) amb (ne [na (Placeholder Middle)]))
   , Case "expr-section-beginning-right-empty"
       "prettyOpApp/prOp/merge beginning-right-empty; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange (C.QName (parts [C.Hole])) amb (L1.fromList [na (Placeholder Beginning)]))
+      (C.OpApp noRange (C.QName (parts [C.Hole])) amb (ne [na (Placeholder Beginning)]))
   , Case "expr-section-middle-left-nonempty"
       "prettyOpApp/prOp/merge middle-left-nonempty; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange (C.QName (parts [C.Id "if",C.Hole,C.Id "then"])) amb (L1.fromList [na (Placeholder Middle)]))
+      (C.OpApp noRange (C.QName (parts [C.Id "if",C.Hole,C.Id "then"])) amb (ne [na (Placeholder Middle)]))
   , Case "expr-section-extra-args"
       "prettyOpApp/prOp/merge extra-args; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange (q "f") amb (L1.fromList [opArg x,opArg app]))
+      (C.OpApp noRange (q "f") amb (ne [opArg x,opArg app]))
   , Case "expr-section-syntax-lambda"
       "prettyOpApp/prOp/merge syntax-lambda; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange (C.QName (parts [C.Id "bind",C.Hole])) amb (L1.fromList [na (NoPlaceholder Strict.Nothing (C.SyntaxBindingLambda noRange (L1.singleton lb) app))]))
+      (C.OpApp noRange (C.QName (parts [C.Id "bind",C.Hole])) amb (ne [na (NoPlaceholder Strict.Nothing (C.SyntaxBindingLambda noRange (L1.singleton lb) app))]))
   , Case "expr-section-hidden-hole"
       "prettyOpApp/prOp/merge hidden-hole; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange op amb (L1.fromList [arg Hidden (named "a" (NoPlaceholder Strict.Nothing (C.Ordinary app))),opArg y]))
+      (C.OpApp noRange op amb (ne [arg Hidden (named "a" (NoPlaceholder Strict.Nothing (C.Ordinary app))),opArg y]))
   , Case "pattern-ident"
       "IdentP; src/Render/Concrete.hs:765; Agda/Syntax/Concrete/Pretty.hs:601"
       (p)
@@ -412,7 +497,7 @@ cases =
       (C.RawAppP noRange (L2.List2 p p [p]))
   , Case "pattern-op"
       "OpAppP and ordinary-only renderOpApp; src/Render/Concrete.hs:765; Agda/Syntax/Concrete/Pretty.hs:601"
-      (C.OpAppP noRange op amb (L1.fromList [na p,na (C.ParenP noRange p)]))
+      (C.OpAppP noRange op amb (ne [na p,na (C.ParenP noRange p)]))
   , Case "pattern-hidden"
       "HiddenP; src/Render/Concrete.hs:765; Agda/Syntax/Concrete/Pretty.hs:601"
       (C.HiddenP noRange (Named Nothing p))
@@ -430,7 +515,7 @@ cases =
       (C.AsP noRange (n "a") (C.AppP p (na p)))
   , Case "pattern-dot"
       "DotP; src/Render/Concrete.hs:765; Agda/Syntax/Concrete/Pretty.hs:601"
-      (C.DotP kw noRange C.CouldBeProjectionPattern app)
+      (dotP app)
   , Case "pattern-absurd"
       "AbsurdP; src/Render/Concrete.hs:765; Agda/Syntax/Concrete/Pretty.hs:601"
       (C.AbsurdP noRange)
@@ -442,19 +527,19 @@ cases =
       (C.QuoteP noRange)
   , Case "pattern-rec-empty"
       "RecP empty; src/Render/Concrete.hs:765; Agda/Syntax/Concrete/Pretty.hs:601"
-      (C.RecP kw noRange [])
+      (recP noRange [])
   , Case "pattern-rec-one"
       "RecP one; src/Render/Concrete.hs:765; Agda/Syntax/Concrete/Pretty.hs:601"
-      (C.RecP kw noRange [C.FieldAssignment (n "f") p])
+      (recP noRange [C.FieldAssignment (n "f") p])
   , Case "pattern-rec-many"
       "RecP several; src/Render/Concrete.hs:765; Agda/Syntax/Concrete/Pretty.hs:601"
-      (C.RecP kw noRange [C.FieldAssignment (n "f") p,C.FieldAssignment (n "g") (C.AppP p (na p))])
+      (recP noRange [C.FieldAssignment (n "f") p,C.FieldAssignment (n "g") (C.AppP p (na p))])
   , Case "pattern-equal-one"
       "EqualP one equation; src/Render/Concrete.hs:765; Agda/Syntax/Concrete/Pretty.hs:601"
-      (C.EqualP noRange (L1.singleton (x,y)))
+      (C.EqualP noRange (ne [(x,y)]))
   , Case "pattern-equal-many"
       "EqualP several compound equations; src/Render/Concrete.hs:765; Agda/Syntax/Concrete/Pretty.hs:601"
-      (C.EqualP noRange (L1.fromList [(app,x),(y,app)]))
+      (C.EqualP noRange (ne [(app,x),(y,app)]))
   , Case "pattern-ellipsis-none"
       "EllipsisP Nothing; src/Render/Concrete.hs:765; Agda/Syntax/Concrete/Pretty.hs:601"
       (C.EllipsisP noRange Nothing)
@@ -466,25 +551,25 @@ cases =
       (C.WithP noRange (C.AppP p (na p)))
   , Case "relevance-rel-inferred"
       "Relevance origin/fallback rel-inferred; src/Render/Common.hs:85; Agda/Syntax/Common.hs:1910"
-      (Relevant ORelInferred)
+      relevantI
   , Case "relevance-rel-explicit"
       "Relevance origin/fallback rel-explicit; src/Render/Common.hs:85; Agda/Syntax/Common.hs:1910"
       (Relevant (ORelRelevant noRange))
   , Case "relevance-irr-inferred"
       "Relevance origin/fallback irr-inferred; src/Render/Common.hs:85; Agda/Syntax/Common.hs:1910"
-      (Irrelevant OIrrInferred)
+      irrelevantI
   , Case "relevance-irr-dot"
       "Relevance origin/fallback irr-dot; src/Render/Common.hs:85; Agda/Syntax/Common.hs:1910"
       (Irrelevant (OIrrDot noRange))
   , Case "relevance-irr-short"
       "Relevance origin/fallback irr-short; src/Render/Common.hs:85; Agda/Syntax/Common.hs:1910"
-      (Irrelevant (OIrrIrr noRange))
+      irrelevantDot
   , Case "relevance-irr-long"
       "Relevance origin/fallback irr-long; src/Render/Common.hs:85; Agda/Syntax/Common.hs:1910"
       (Irrelevant (OIrrIrrelevant noRange))
   , Case "relevance-shape-inferred"
       "Relevance origin/fallback shape-inferred; src/Render/Common.hs:85; Agda/Syntax/Common.hs:1910"
-      (ShapeIrrelevant OShIrrInferred)
+      shapeIrrI
   , Case "relevance-shape-dots"
       "Relevance origin/fallback shape-dots; src/Render/Common.hs:85; Agda/Syntax/Common.hs:1910"
       (ShapeIrrelevant (OShIrrDotDot noRange))
@@ -667,10 +752,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-rel-inferred"
       "withHiding=True; visible; rel-inferred; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding NotHidden (setRelevance (Relevant ORelInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding NotHidden (setRelevance relevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-visible-rel-inferred"
       "typed domain visible; rel-inferred; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRelevance (Relevant ORelInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRelevance relevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-rel-explicit"
       "withHiding=True; visible; rel-explicit; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding NotHidden (setRelevance (Relevant (ORelRelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -679,10 +764,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRelevance (Relevant (ORelRelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-irr-inferred"
       "withHiding=True; visible; irr-inferred; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding NotHidden (setRelevance (Irrelevant OIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding NotHidden (setRelevance irrelevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-visible-irr-inferred"
       "typed domain visible; irr-inferred; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRelevance (Irrelevant OIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRelevance irrelevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-irr-dot"
       "withHiding=True; visible; irr-dot; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding NotHidden (setRelevance (Irrelevant (OIrrDot noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -691,10 +776,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRelevance (Irrelevant (OIrrDot noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-irr-short"
       "withHiding=True; visible; irr-short; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding NotHidden (setRelevance (Irrelevant (OIrrIrr noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding NotHidden (setRelevance irrelevantDot defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-visible-irr-short"
       "typed domain visible; irr-short; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRelevance (Irrelevant (OIrrIrr noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRelevance irrelevantDot defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-irr-long"
       "withHiding=True; visible; irr-long; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding NotHidden (setRelevance (Irrelevant (OIrrIrrelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -703,10 +788,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRelevance (Irrelevant (OIrrIrrelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-shape-inferred"
       "withHiding=True; visible; shape-inferred; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding NotHidden (setRelevance (ShapeIrrelevant OShIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding NotHidden (setRelevance shapeIrrI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-visible-shape-inferred"
       "typed domain visible; shape-inferred; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRelevance (ShapeIrrelevant OShIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRelevance shapeIrrI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-shape-dots"
       "withHiding=True; visible; shape-dots; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding NotHidden (setRelevance (ShapeIrrelevant (OShIrrDotDot noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -805,34 +890,34 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setCohesion Squash defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-unused"
       "withHiding=True; visible; unused; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding NotHidden (setModalPolarity (withStandardLock UnusedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding NotHidden (setPol polUnused defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-visible-unused"
       "typed domain visible; unused; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setModalPolarity (withStandardLock UnusedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setPol polUnused defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-strict-positive"
       "withHiding=True; visible; strict-positive; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding NotHidden (setModalPolarity (withStandardLock StrictlyPositive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding NotHidden (setPol polSPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-visible-strict-positive"
       "typed domain visible; strict-positive; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setModalPolarity (withStandardLock StrictlyPositive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setPol polSPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-positive"
       "withHiding=True; visible; positive; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding NotHidden (setModalPolarity (withStandardLock Positive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding NotHidden (setPol polPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-visible-positive"
       "typed domain visible; positive; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setModalPolarity (withStandardLock Positive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setPol polPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-negative"
       "withHiding=True; visible; negative; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding NotHidden (setModalPolarity (withStandardLock Negative) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding NotHidden (setPol polNeg defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-visible-negative"
       "typed domain visible; negative; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setModalPolarity (withStandardLock Negative) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setPol polNeg defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-mixed"
       "withHiding=True; visible; mixed; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding NotHidden (setModalPolarity (withStandardLock MixedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding NotHidden (setPol polMixed defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-visible-mixed"
       "typed domain visible; mixed; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setModalPolarity (withStandardLock MixedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setPol polMixed defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-lock"
       "withHiding=True; visible; lock; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding NotHidden (setLock (IsLock LockOLock) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -847,10 +932,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setLock (IsLock LockOTick) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-visible-rewrite"
       "withHiding=True; visible; rewrite; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding NotHidden (setRewriteAnn (IsRewrite noRange) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding NotHidden (rewriteAnn defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-visible-rewrite"
       "typed domain visible; rewrite; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRewriteAnn (IsRewrite noRange) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (rewriteAnn defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-default"
       "withHiding=True; hidden; default; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding Hidden (defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -859,10 +944,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-rel-inferred"
       "withHiding=True; hidden; rel-inferred; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding Hidden (setRelevance (Relevant ORelInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding Hidden (setRelevance relevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-hidden-rel-inferred"
       "typed domain hidden; rel-inferred; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRelevance (Relevant ORelInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRelevance relevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-rel-explicit"
       "withHiding=True; hidden; rel-explicit; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding Hidden (setRelevance (Relevant (ORelRelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -871,10 +956,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRelevance (Relevant (ORelRelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-irr-inferred"
       "withHiding=True; hidden; irr-inferred; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding Hidden (setRelevance (Irrelevant OIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding Hidden (setRelevance irrelevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-hidden-irr-inferred"
       "typed domain hidden; irr-inferred; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRelevance (Irrelevant OIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRelevance irrelevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-irr-dot"
       "withHiding=True; hidden; irr-dot; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding Hidden (setRelevance (Irrelevant (OIrrDot noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -883,10 +968,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRelevance (Irrelevant (OIrrDot noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-irr-short"
       "withHiding=True; hidden; irr-short; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding Hidden (setRelevance (Irrelevant (OIrrIrr noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding Hidden (setRelevance irrelevantDot defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-hidden-irr-short"
       "typed domain hidden; irr-short; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRelevance (Irrelevant (OIrrIrr noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRelevance irrelevantDot defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-irr-long"
       "withHiding=True; hidden; irr-long; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding Hidden (setRelevance (Irrelevant (OIrrIrrelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -895,10 +980,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRelevance (Irrelevant (OIrrIrrelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-shape-inferred"
       "withHiding=True; hidden; shape-inferred; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding Hidden (setRelevance (ShapeIrrelevant OShIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding Hidden (setRelevance shapeIrrI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-hidden-shape-inferred"
       "typed domain hidden; shape-inferred; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRelevance (ShapeIrrelevant OShIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRelevance shapeIrrI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-shape-dots"
       "withHiding=True; hidden; shape-dots; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding Hidden (setRelevance (ShapeIrrelevant (OShIrrDotDot noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -997,34 +1082,34 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setCohesion Squash defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-unused"
       "withHiding=True; hidden; unused; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding Hidden (setModalPolarity (withStandardLock UnusedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding Hidden (setPol polUnused defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-hidden-unused"
       "typed domain hidden; unused; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setModalPolarity (withStandardLock UnusedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setPol polUnused defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-strict-positive"
       "withHiding=True; hidden; strict-positive; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding Hidden (setModalPolarity (withStandardLock StrictlyPositive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding Hidden (setPol polSPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-hidden-strict-positive"
       "typed domain hidden; strict-positive; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setModalPolarity (withStandardLock StrictlyPositive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setPol polSPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-positive"
       "withHiding=True; hidden; positive; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding Hidden (setModalPolarity (withStandardLock Positive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding Hidden (setPol polPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-hidden-positive"
       "typed domain hidden; positive; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setModalPolarity (withStandardLock Positive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setPol polPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-negative"
       "withHiding=True; hidden; negative; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding Hidden (setModalPolarity (withStandardLock Negative) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding Hidden (setPol polNeg defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-hidden-negative"
       "typed domain hidden; negative; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setModalPolarity (withStandardLock Negative) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setPol polNeg defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-mixed"
       "withHiding=True; hidden; mixed; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding Hidden (setModalPolarity (withStandardLock MixedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding Hidden (setPol polMixed defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-hidden-mixed"
       "typed domain hidden; mixed; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setModalPolarity (withStandardLock MixedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setPol polMixed defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-lock"
       "withHiding=True; hidden; lock; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding Hidden (setLock (IsLock LockOLock) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1039,10 +1124,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setLock (IsLock LockOTick) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-hidden-rewrite"
       "withHiding=True; hidden; rewrite; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding Hidden (setRewriteAnn (IsRewrite noRange) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding Hidden (rewriteAnn defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-hidden-rewrite"
       "typed domain hidden; rewrite; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRewriteAnn (IsRewrite noRange) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (rewriteAnn defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-default"
       "withHiding=True; instance; default; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding (Instance NoOverlap) (defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1051,10 +1136,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-rel-inferred"
       "withHiding=True; instance; rel-inferred; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRelevance (Relevant ORelInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRelevance relevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-rel-inferred"
       "typed domain instance; rel-inferred; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRelevance (Relevant ORelInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRelevance relevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-rel-explicit"
       "withHiding=True; instance; rel-explicit; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRelevance (Relevant (ORelRelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1063,10 +1148,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRelevance (Relevant (ORelRelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-irr-inferred"
       "withHiding=True; instance; irr-inferred; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRelevance (Irrelevant OIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRelevance irrelevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-irr-inferred"
       "typed domain instance; irr-inferred; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRelevance (Irrelevant OIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRelevance irrelevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-irr-dot"
       "withHiding=True; instance; irr-dot; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRelevance (Irrelevant (OIrrDot noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1075,10 +1160,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRelevance (Irrelevant (OIrrDot noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-irr-short"
       "withHiding=True; instance; irr-short; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRelevance (Irrelevant (OIrrIrr noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRelevance irrelevantDot defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-irr-short"
       "typed domain instance; irr-short; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRelevance (Irrelevant (OIrrIrr noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRelevance irrelevantDot defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-irr-long"
       "withHiding=True; instance; irr-long; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRelevance (Irrelevant (OIrrIrrelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1087,10 +1172,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRelevance (Irrelevant (OIrrIrrelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-shape-inferred"
       "withHiding=True; instance; shape-inferred; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRelevance (ShapeIrrelevant OShIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRelevance shapeIrrI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-shape-inferred"
       "typed domain instance; shape-inferred; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRelevance (ShapeIrrelevant OShIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRelevance shapeIrrI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-shape-dots"
       "withHiding=True; instance; shape-dots; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRelevance (ShapeIrrelevant (OShIrrDotDot noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1189,34 +1274,34 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setCohesion Squash defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-unused"
       "withHiding=True; instance; unused; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setModalPolarity (withStandardLock UnusedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setPol polUnused defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-unused"
       "typed domain instance; unused; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setModalPolarity (withStandardLock UnusedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setPol polUnused defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-strict-positive"
       "withHiding=True; instance; strict-positive; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setModalPolarity (withStandardLock StrictlyPositive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setPol polSPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-strict-positive"
       "typed domain instance; strict-positive; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setModalPolarity (withStandardLock StrictlyPositive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setPol polSPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-positive"
       "withHiding=True; instance; positive; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setModalPolarity (withStandardLock Positive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setPol polPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-positive"
       "typed domain instance; positive; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setModalPolarity (withStandardLock Positive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setPol polPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-negative"
       "withHiding=True; instance; negative; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setModalPolarity (withStandardLock Negative) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setPol polNeg defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-negative"
       "typed domain instance; negative; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setModalPolarity (withStandardLock Negative) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setPol polNeg defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-mixed"
       "withHiding=True; instance; mixed; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setModalPolarity (withStandardLock MixedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setPol polMixed defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-mixed"
       "typed domain instance; mixed; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setModalPolarity (withStandardLock MixedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setPol polMixed defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-lock"
       "withHiding=True; instance; lock; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setLock (IsLock LockOLock) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1231,10 +1316,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setLock (IsLock LockOTick) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-rewrite"
       "withHiding=True; instance; rewrite; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (setRewriteAnn (IsRewrite noRange) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance NoOverlap) (rewriteAnn defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-rewrite"
       "typed domain instance; rewrite; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRewriteAnn (IsRewrite noRange) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (rewriteAnn defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-default"
       "withHiding=True; instance-overlap; default; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding (Instance YesOverlap) (defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1243,10 +1328,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-rel-inferred"
       "withHiding=True; instance-overlap; rel-inferred; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRelevance (Relevant ORelInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRelevance relevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-overlap-rel-inferred"
       "typed domain instance-overlap; rel-inferred; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRelevance (Relevant ORelInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRelevance relevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-rel-explicit"
       "withHiding=True; instance-overlap; rel-explicit; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRelevance (Relevant (ORelRelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1255,10 +1340,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRelevance (Relevant (ORelRelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-irr-inferred"
       "withHiding=True; instance-overlap; irr-inferred; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRelevance (Irrelevant OIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRelevance irrelevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-overlap-irr-inferred"
       "typed domain instance-overlap; irr-inferred; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRelevance (Irrelevant OIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRelevance irrelevantI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-irr-dot"
       "withHiding=True; instance-overlap; irr-dot; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRelevance (Irrelevant (OIrrDot noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1267,10 +1352,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRelevance (Irrelevant (OIrrDot noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-irr-short"
       "withHiding=True; instance-overlap; irr-short; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRelevance (Irrelevant (OIrrIrr noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRelevance irrelevantDot defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-overlap-irr-short"
       "typed domain instance-overlap; irr-short; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRelevance (Irrelevant (OIrrIrr noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRelevance irrelevantDot defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-irr-long"
       "withHiding=True; instance-overlap; irr-long; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRelevance (Irrelevant (OIrrIrrelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1279,10 +1364,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRelevance (Irrelevant (OIrrIrrelevant noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-shape-inferred"
       "withHiding=True; instance-overlap; shape-inferred; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRelevance (ShapeIrrelevant OShIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRelevance shapeIrrI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-overlap-shape-inferred"
       "typed domain instance-overlap; shape-inferred; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRelevance (ShapeIrrelevant OShIrrInferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRelevance shapeIrrI defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-shape-dots"
       "withHiding=True; instance-overlap; shape-dots; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRelevance (ShapeIrrelevant (OShIrrDotDot noRange)) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1381,34 +1466,34 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setCohesion Squash defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-unused"
       "withHiding=True; instance-overlap; unused; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setModalPolarity (withStandardLock UnusedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setPol polUnused defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-overlap-unused"
       "typed domain instance-overlap; unused; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setModalPolarity (withStandardLock UnusedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setPol polUnused defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-strict-positive"
       "withHiding=True; instance-overlap; strict-positive; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setModalPolarity (withStandardLock StrictlyPositive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setPol polSPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-overlap-strict-positive"
       "typed domain instance-overlap; strict-positive; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setModalPolarity (withStandardLock StrictlyPositive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setPol polSPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-positive"
       "withHiding=True; instance-overlap; positive; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setModalPolarity (withStandardLock Positive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setPol polPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-overlap-positive"
       "typed domain instance-overlap; positive; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setModalPolarity (withStandardLock Positive) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setPol polPos defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-negative"
       "withHiding=True; instance-overlap; negative; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setModalPolarity (withStandardLock Negative) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setPol polNeg defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-overlap-negative"
       "typed domain instance-overlap; negative; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setModalPolarity (withStandardLock Negative) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setPol polNeg defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-mixed"
       "withHiding=True; instance-overlap; mixed; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setModalPolarity (withStandardLock MixedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setPol polMixed defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-overlap-mixed"
       "typed domain instance-overlap; mixed; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setModalPolarity (withStandardLock MixedPolarity) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setPol polMixed defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-lock"
       "withHiding=True; instance-overlap; lock; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setLock (IsLock LockOLock) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
@@ -1423,10 +1508,10 @@ cases =
       (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setLock (IsLock LockOTick) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-instance-overlap-rewrite"
       "withHiding=True; instance-overlap; rewrite; relevance-dot spacing / attribute parens; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (setRewriteAnn (IsRewrite noRange) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
+      (NamedBinding True (Arg (setHiding (Instance YesOverlap) (rewriteAnn defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x")))))
   , Case "tbind-instance-overlap-rewrite"
       "typed domain instance-overlap; rewrite; Agda lock/polarity/finite helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276; Agda/Syntax/Concrete/Pretty.hs:280"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRewriteAnn (IsRewrite noRange) defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (rewriteAnn defaultArgInfo)) (Named Nothing (C.mkBinder_ (n "x"))))) x :: C.TypedBinding)
   , Case "namedbinding-no-hiding"
       "withHiding=False suppresses all attributes, retains label; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
       (NamedBinding False (arg Hidden (named "label" (C.mkBinder_ (n "x")))))
@@ -1444,10 +1529,10 @@ cases =
       (NamedBinding True (arg (Instance NoOverlap) (named "a" (C.mkBinder_ (n "x")))))
   , Case "namedbinding-tactic"
       "tactic alone triggers visible parentheses; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (na (C.Binder Nothing UserBinderName ((bn "x") { C.bnameTactic = tac }))))
+      (NamedBinding True (na (binder Nothing ((bn "x") { C.bnameTactic = tac }))))
   , Case "namedbinding-all"
       "composed attribute order and explicit relevance spacing; src/Render/Concrete.hs:211; Agda/Syntax/Concrete/Pretty.hs:246"
-      (NamedBinding True (Arg (setRewriteAnn (IsRewrite noRange) (setLock (IsLock LockOTick) (modInfo (Modality (Irrelevant (OIrrIrr noRange)) (Quantity0 Q0Inferred) Flat (withStandardLock Positive))))) (Named Nothing (C.Binder (Just p) UserBinderName ((bn "x") { C.bnameTactic = tac, C.bnameIsFinite = True })))))
+      (NamedBinding True (Arg (rewriteAnn (setLock (IsLock LockOTick) (modInfo (modality irrelevantDot (Quantity0 Q0Inferred) Flat polPos)))) (Named Nothing (binder (Just p) ((bn "x") { C.bnameTactic = tac, C.bnameIsFinite = True })))))
   , Case "tbind-meta"
       "TBind anonymous underscore takes domain-free branch; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276"
       (tb meta :: C.TypedBinding)
@@ -1474,10 +1559,10 @@ cases =
       (C.TBind noRange (L1.fromList [arg Hidden (named "x" (C.mkBinder_ (n "x"))),setHiding Hidden (b "y")]) x :: C.TypedBinding)
   , Case "tbind-finite"
       "Agda prettyFiniteness True; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276"
-      (C.TBind noRange (L1.singleton (na (C.Binder Nothing UserBinderName ((bn "x") { C.bnameIsFinite = True })))) x :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (na (binder Nothing ((bn "x") { C.bnameIsFinite = True })))) x :: C.TypedBinding)
   , Case "tbind-tactic"
       "typed binder tactic attribute; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276"
-      (C.TBind noRange (L1.singleton (na (C.Binder Nothing UserBinderName ((bn "x") { C.bnameTactic = tac })))) app :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (na (binder Nothing ((bn "x") { C.bnameTactic = tac })))) app :: C.TypedBinding)
   , Case "tbind-underscore-attributes"
       "quantity/cohesion helpers applied to underscore name plus colon; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276"
       (C.TBind noRange (L1.singleton (Arg (setCohesion Flat (setQuantity (Quantity0 Q0Inferred) defaultArgInfo)) (Named Nothing (C.mkBinder_ anon)))) x :: C.TypedBinding)
@@ -1489,22 +1574,22 @@ cases =
       (C.TLet noRange (L1.fromList [sig,sig]) :: C.TypedBinding)
   , Case "tbind-visible-finite"
       "visible finiteness with tactic, lock, polarity, rewrite; attribute order; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276"
-      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (setRewriteAnn (IsRewrite noRange) (setLock (IsLock LockOLock) (setModalPolarity (withStandardLock Negative) defaultArgInfo)))) (Named Nothing (C.Binder Nothing UserBinderName ((bn "x") { C.bnameIsFinite = True, C.bnameTactic = tac }))))) app :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding NotHidden (rewriteAnn (setLock (IsLock LockOLock) (setPol polNeg defaultArgInfo)))) (Named Nothing (binder Nothing ((bn "x") { C.bnameIsFinite = True, C.bnameTactic = tac }))))) app :: C.TypedBinding)
   , Case "tbind-hidden-finite"
       "hidden finiteness with tactic, lock, polarity, rewrite; attribute order; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276"
-      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (setRewriteAnn (IsRewrite noRange) (setLock (IsLock LockOLock) (setModalPolarity (withStandardLock Negative) defaultArgInfo)))) (Named Nothing (C.Binder Nothing UserBinderName ((bn "x") { C.bnameIsFinite = True, C.bnameTactic = tac }))))) app :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding Hidden (rewriteAnn (setLock (IsLock LockOLock) (setPol polNeg defaultArgInfo)))) (Named Nothing (binder Nothing ((bn "x") { C.bnameIsFinite = True, C.bnameTactic = tac }))))) app :: C.TypedBinding)
   , Case "tbind-instance-finite"
       "instance finiteness with tactic, lock, polarity, rewrite; attribute order; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (setRewriteAnn (IsRewrite noRange) (setLock (IsLock LockOLock) (setModalPolarity (withStandardLock Negative) defaultArgInfo)))) (Named Nothing (C.Binder Nothing UserBinderName ((bn "x") { C.bnameIsFinite = True, C.bnameTactic = tac }))))) app :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance NoOverlap) (rewriteAnn (setLock (IsLock LockOLock) (setPol polNeg defaultArgInfo)))) (Named Nothing (binder Nothing ((bn "x") { C.bnameIsFinite = True, C.bnameTactic = tac }))))) app :: C.TypedBinding)
   , Case "tbind-instance-overlap-finite"
       "instance-overlap finiteness with tactic, lock, polarity, rewrite; attribute order; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276"
-      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (setRewriteAnn (IsRewrite noRange) (setLock (IsLock LockOLock) (setModalPolarity (withStandardLock Negative) defaultArgInfo)))) (Named Nothing (C.Binder Nothing UserBinderName ((bn "x") { C.bnameIsFinite = True, C.bnameTactic = tac }))))) app :: C.TypedBinding)
+      (C.TBind noRange (L1.singleton (Arg (setHiding (Instance YesOverlap) (rewriteAnn (setLock (IsLock LockOLock) (setPol polNeg defaultArgInfo)))) (Named Nothing (binder Nothing ((bn "x") { C.bnameIsFinite = True, C.bnameTactic = tac }))))) app :: C.TypedBinding)
   , Case "binder-userbindername-none"
       "binder origin UserBinderName; none; src/Render/Concrete.hs:193; Agda/Syntax/Concrete/Pretty.hs:238"
-      (C.Binder Nothing UserBinderName (bn "x"))
+      (binder Nothing (bn "x"))
   , Case "binder-userbindername-pattern"
       "binder origin UserBinderName; pattern; src/Render/Concrete.hs:193; Agda/Syntax/Concrete/Pretty.hs:238"
-      (C.Binder (Just (C.AppP p (na p))) UserBinderName (bn "x"))
+      (binder (Just (C.AppP p (na p))) (bn "x"))
   , Case "binder-insertedbindername-none"
       "binder origin InsertedBinderName; none; src/Render/Concrete.hs:193; Agda/Syntax/Concrete/Pretty.hs:238"
       (C.Binder Nothing InsertedBinderName (bn "x"))
@@ -1690,25 +1775,25 @@ cases =
       (sig)
   , Case "decl-typesig-all"
       "TypeSig tactic, relevance/cohesion/quantity/polarity; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.TypeSig (modInfo (Modality (Irrelevant (OIrrIrr noRange)) (Quantity0 Q0Inferred) Flat (withStandardLock Positive))) tac (n "f") app)
+      (C.TypeSig (modInfo (modality irrelevantDot (Quantity0 Q0Inferred) Flat polPos)) tac (n "f") app)
   , Case "decl-typesig-dot"
       "TypeSig relevance ending in dot attaches to name; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.TypeSig (setRelevance irrelevant defaultArgInfo) tac0 (n "f") x)
+      (C.TypeSig (setRelevance irrel defaultArgInfo) tac0 (n "f") x)
   , Case "decl-field-default"
       "FieldSig not instance, no overlap; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
       (C.FieldSig NotInstanceDef tac0 (n "f") (defaultArg x))
   , Case "decl-field-instance"
       "FieldSig instance and overlap, hidden relevance attributes; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.FieldSig (InstanceDef kw) tac (n "f") (Arg (setHiding (Instance YesOverlap) (modInfo (Modality irrelevant (Quantity0 Q0Inferred) Flat (withStandardLock Negative)))) app))
+      (C.FieldSig (InstanceDef kw) tac (n "f") (Arg (setHiding (Instance YesOverlap) (modInfo (modality irrel (Quantity0 Q0Inferred) Flat polNeg))) app))
   , Case "decl-field-hidden"
       "FieldSig hidden relevance cleared in nested TypeSig; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
       (C.FieldSig NotInstanceDef tac0 (n "f") (arg Hidden x))
   , Case "decl-fun-default"
       "FunClause default empty modality; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.FunClause defaultArgInfo lhs (C.RHS x) C.NoWhere NoCatchall)
+      (funClause defaultArgInfo lhs (C.RHS x) C.NoWhere noCatchall)
   , Case "decl-fun-modality"
       "FunClause nonempty modality / where clause / absurd RHS; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.FunClause (modInfo (Modality irrelevant (Quantity1 Q1Inferred) Sharp (withStandardLock Positive))) lhs C.AbsurdRHS (C.AnyWhere noRange [sig]) (YesCatchall noRange))
+      (funClause (modInfo (modality irrel (Quantity1 Q1Inferred) Sharp polPos)) lhs C.AbsurdRHS (C.AnyWhere noRange [sig]) yesCatchall)
   , Case "decl-record"
       "Record pType Just, erased, several directives/parameters/declarations; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
       (C.Record noRange (Erased Q0Inferred) (n "R") [C.Induction (Ranged noRange Inductive),C.Constructor (n "c") NotInstanceDef] [lb,C.DomainFull (tb x)] app [sig,sig])
@@ -1726,25 +1811,25 @@ cases =
       (C.Syntax (n "f") [IdPart (Ranged noRange "a"),HolePart noRange (na (Ranged noRange 0))])
   , Case "decl-open"
       "Open directive; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.Open kw (q "M") imp)
+      (open_ (q "M") imp)
   , Case "decl-import-as"
       "Import Left AsName; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.Import (C.DoOpen kw) kw (q "M") (Left (C.AsName (n "N") r1)) imp)
+      (C.Import doOpen kw (q "M") (Left (C.AsName (n "N") r1)) imp)
   , Case "decl-modulemacro-anon"
       "ModuleMacro special anonymous nonerased open section branch; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.ModuleMacro noRange defaultErased anon (C.SectionApp noRange [] (q "M") [x]) (C.DoOpen kw) imp)
+      (C.ModuleMacro noRange defaultErased anon (sectionApp [] (q "M") [x]) doOpen imp)
   , Case "decl-modulemacro-erased-anon"
       "ModuleMacro erased anonymous bypasses special branch; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.ModuleMacro noRange (Erased Q0Inferred) anon (C.SectionApp noRange [] (q "M") []) (C.DoOpen kw) imp)
+      (C.ModuleMacro noRange (Erased Q0Inferred) anon (sectionApp [] (q "M") []) doOpen imp)
   , Case "decl-modulemacro-named"
       "ModuleMacro ordinary section branch with telescope/args; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.ModuleMacro noRange (NotErased (Qω noRange)) (n "N") (C.SectionApp noRange [tb x,tb y] (q "M") [app,y]) C.DontOpen imp)
+      (C.ModuleMacro noRange (NotErased (Qω noRange)) (n "N") (sectionApp [tb x,tb y] (q "M") [app,y]) C.DontOpen imp)
   , Case "decl-modulemacro-closed-anon"
       "ModuleMacro DontOpen anonymous bypasses special branch; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.ModuleMacro noRange defaultErased anon (C.SectionApp noRange [] (q "M") []) C.DontOpen imp)
+      (C.ModuleMacro noRange defaultErased anon (sectionApp [] (q "M") []) C.DontOpen imp)
   , Case "decl-modulemacro-record"
       "ModuleMacro RecordModuleInstance ignores import directive; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.ModuleMacro noRange (Erased (Q0Erased noRange)) (n "R") (C.RecordModuleInstance noRange (q "M")) (C.DoOpen kw) (imp { publicOpen = Just (kwRange r1) }))
+      (C.ModuleMacro noRange (Erased (Q0Erased noRange)) (n "R") (C.RecordModuleInstance noRange (q "M")) doOpen (imp { publicOpen = Just (kwRange r1) }))
   , Case "decl-pragma"
       "Pragma delimiters; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
       (C.Pragma (C.OptionsPragma noRange []))
@@ -1753,25 +1838,25 @@ cases =
       (C.TypeSig (defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-rel-inferred"
       "TypeSig attribute rel-inferred; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.TypeSig (setRelevance (Relevant ORelInferred) defaultArgInfo) tac0 (n "f") app)
+      (C.TypeSig (setRelevance relevantI defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-rel-explicit"
       "TypeSig attribute rel-explicit; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
       (C.TypeSig (setRelevance (Relevant (ORelRelevant noRange)) defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-irr-inferred"
       "TypeSig attribute irr-inferred; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.TypeSig (setRelevance (Irrelevant OIrrInferred) defaultArgInfo) tac0 (n "f") app)
+      (C.TypeSig (setRelevance irrelevantI defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-irr-dot"
       "TypeSig attribute irr-dot; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
       (C.TypeSig (setRelevance (Irrelevant (OIrrDot noRange)) defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-irr-short"
       "TypeSig attribute irr-short; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.TypeSig (setRelevance (Irrelevant (OIrrIrr noRange)) defaultArgInfo) tac0 (n "f") app)
+      (C.TypeSig (setRelevance irrelevantDot defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-irr-long"
       "TypeSig attribute irr-long; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
       (C.TypeSig (setRelevance (Irrelevant (OIrrIrrelevant noRange)) defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-shape-inferred"
       "TypeSig attribute shape-inferred; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.TypeSig (setRelevance (ShapeIrrelevant OShIrrInferred) defaultArgInfo) tac0 (n "f") app)
+      (C.TypeSig (setRelevance shapeIrrI defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-shape-dots"
       "TypeSig attribute shape-dots; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
       (C.TypeSig (setRelevance (ShapeIrrelevant (OShIrrDotDot noRange)) defaultArgInfo) tac0 (n "f") app)
@@ -1822,19 +1907,19 @@ cases =
       (C.TypeSig (setCohesion Squash defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-unused"
       "TypeSig attribute unused; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.TypeSig (setModalPolarity (withStandardLock UnusedPolarity) defaultArgInfo) tac0 (n "f") app)
+      (C.TypeSig (setPol polUnused defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-strict-positive"
       "TypeSig attribute strict-positive; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.TypeSig (setModalPolarity (withStandardLock StrictlyPositive) defaultArgInfo) tac0 (n "f") app)
+      (C.TypeSig (setPol polSPos defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-positive"
       "TypeSig attribute positive; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.TypeSig (setModalPolarity (withStandardLock Positive) defaultArgInfo) tac0 (n "f") app)
+      (C.TypeSig (setPol polPos defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-negative"
       "TypeSig attribute negative; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.TypeSig (setModalPolarity (withStandardLock Negative) defaultArgInfo) tac0 (n "f") app)
+      (C.TypeSig (setPol polNeg defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-mixed"
       "TypeSig attribute mixed; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.TypeSig (setModalPolarity (withStandardLock MixedPolarity) defaultArgInfo) tac0 (n "f") app)
+      (C.TypeSig (setPol polMixed defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-lock"
       "TypeSig attribute lock; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
       (C.TypeSig (setLock (IsLock LockOLock) defaultArgInfo) tac0 (n "f") app)
@@ -1843,7 +1928,7 @@ cases =
       (C.TypeSig (setLock (IsLock LockOTick) defaultArgInfo) tac0 (n "f") app)
   , Case "decl-typesig-rewrite"
       "TypeSig attribute rewrite; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
-      (C.TypeSig (setRewriteAnn (IsRewrite noRange) defaultArgInfo) tac0 (n "f") app)
+      (C.TypeSig (rewriteAnn defaultArgInfo) tac0 (n "f") app)
   , Case "decl-field-empty"
       "Field block empty; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
       (C.Field kw [])
@@ -2095,22 +2180,22 @@ cases =
       (C.AbsurdRHS :: C.RHS)
   , Case "lamclause-empty-normal"
       "LamClause patterns empty / normal RHS; src/Render/Concrete.hs:180; Agda/Syntax/Concrete/Pretty.hs:213"
-      (C.LamClause [] (C.RHS app) NoCatchall)
+      (C.LamClause [] (C.RHS app) noCatchall)
   , Case "lamclause-empty-absurd"
       "LamClause patterns empty / absurd RHS; src/Render/Concrete.hs:180; Agda/Syntax/Concrete/Pretty.hs:213"
-      (C.LamClause [] C.AbsurdRHS NoCatchall)
+      (C.LamClause [] C.AbsurdRHS noCatchall)
   , Case "lamclause-one-normal"
       "LamClause patterns one / normal RHS; src/Render/Concrete.hs:180; Agda/Syntax/Concrete/Pretty.hs:213"
-      (C.LamClause [p] (C.RHS app) NoCatchall)
+      (C.LamClause [p] (C.RHS app) noCatchall)
   , Case "lamclause-one-absurd"
       "LamClause patterns one / absurd RHS; src/Render/Concrete.hs:180; Agda/Syntax/Concrete/Pretty.hs:213"
-      (C.LamClause [p] C.AbsurdRHS NoCatchall)
+      (C.LamClause [p] C.AbsurdRHS noCatchall)
   , Case "lamclause-many-normal"
       "LamClause patterns many / normal RHS; src/Render/Concrete.hs:180; Agda/Syntax/Concrete/Pretty.hs:213"
-      (C.LamClause [p,C.AppP p (na p)] (C.RHS app) NoCatchall)
+      (C.LamClause [p,C.AppP p (na p)] (C.RHS app) noCatchall)
   , Case "lamclause-many-absurd"
       "LamClause patterns many / absurd RHS; src/Render/Concrete.hs:180; Agda/Syntax/Concrete/Pretty.hs:213"
-      (C.LamClause [p,C.AppP p (na p)] C.AbsurdRHS NoCatchall)
+      (C.LamClause [p,C.AppP p (na p)] C.AbsurdRHS noCatchall)
   , Case "do-bind-empty"
       "DoBind where alternatives empty; src/Render/Concrete.hs:396; Agda/Syntax/Concrete/Pretty.hs:372"
       (C.DoBind noRange p app [])
@@ -2191,13 +2276,13 @@ cases =
       (C.LHSProj (q "d") [na p,na p] (na (C.LHSHead (q "f") [])) [na p,na p])
   , Case "lhscore-with"
       "LHSWith no trailing patterns, one with pattern; src/Render/Concrete.hs:368; Agda/Syntax/Concrete/Pretty.hs:353"
-      (C.LHSWith (C.LHSHead (q "f") []) (L1.singleton p) [])
+      (C.LHSWith (C.LHSHead (q "f") []) (ne [p]) [])
   , Case "lhscore-with-one"
       "LHSWith trailing pattern parenthesizes head; src/Render/Concrete.hs:368; Agda/Syntax/Concrete/Pretty.hs:353"
-      (C.LHSWith (C.LHSHead (q "f") []) (L1.singleton p) [na p])
+      (C.LHSWith (C.LHSHead (q "f") []) (ne [p]) [na p])
   , Case "lhscore-with-many"
       "LHSWith several with and trailing patterns; src/Render/Concrete.hs:368; Agda/Syntax/Concrete/Pretty.hs:353"
-      (C.LHSWith (C.LHSHead (q "f") []) (L1.fromList [p,p]) [na p,na p])
+      (C.LHSWith (C.LHSHead (q "f") []) (ne [p,p]) [na p,na p])
   , Case "lhscore-ellipsis"
       "LHSEllipsis ignores expanded core; src/Render/Concrete.hs:368; Agda/Syntax/Concrete/Pretty.hs:353"
       (C.LHSEllipsis noRange (C.LHSHead (q "f") []))
@@ -2224,13 +2309,13 @@ cases =
       (LeftLet (L1.fromList [(p,x),(p,app)]) :: C.RewriteEqn)
   , Case "moduleapp-section-empty"
       "SectionApp telescope/arguments empty; src/Render/Concrete.hs:384; Agda/Syntax/Concrete/Pretty.hs:364"
-      (C.SectionApp noRange [] (q "M") [])
+      (sectionApp [] (q "M") [])
   , Case "moduleapp-section-one"
       "SectionApp telescope/arguments one; src/Render/Concrete.hs:384; Agda/Syntax/Concrete/Pretty.hs:364"
-      (C.SectionApp noRange [tb x] (q "M") [app])
+      (sectionApp [tb x] (q "M") [app])
   , Case "moduleapp-section-many"
       "SectionApp telescope/arguments many; src/Render/Concrete.hs:384; Agda/Syntax/Concrete/Pretty.hs:364"
-      (C.SectionApp noRange [tb x,tb y] (q "M") [app,y])
+      (sectionApp [tb x,tb y] (q "M") [app,y])
   , Case "moduleapp-record"
       "RecordModuleInstance; src/Render/Concrete.hs:384; Agda/Syntax/Concrete/Pretty.hs:364"
       (C.RecordModuleInstance noRange (q "M"))
@@ -2272,7 +2357,7 @@ cases =
       (C.PatternOrCopattern r1)
   , Case "open-short"
       "DoOpen; src/Render/Concrete.hs:666; Agda/Syntax/Concrete/Pretty.hs:551"
-      (C.DoOpen kw)
+      doOpen
   , Case "dont-open"
       "DontOpen; src/Render/Concrete.hs:666; Agda/Syntax/Concrete/Pretty.hs:551"
       (C.DontOpen)
@@ -2524,10 +2609,10 @@ cases =
       (C.PolarityPragma noRange (n "f") [])
   , Case "pragma-polarity-one"
       "PolarityPragma occurrences one; src/Render/Concrete.hs:674; Agda/Syntax/Concrete/Pretty.hs:556"
-      (C.PolarityPragma noRange (n "f") [Ranged noRange Unused])
+      (C.PolarityPragma noRange (n "f") [occ Unused])
   , Case "pragma-polarity-many"
       "PolarityPragma occurrences many; src/Render/Concrete.hs:674; Agda/Syntax/Concrete/Pretty.hs:556"
-      (C.PolarityPragma noRange (n "f") [Ranged noRange Mixed,Ranged noRange JustNeg,Ranged noRange JustPos,Ranged noRange StrictPos,Ranged noRange GuardPos])
+      (C.PolarityPragma noRange (n "f") [occ Mixed,occ JustNeg,occ JustPos,occ StrictPos,occ GuardPos])
   , Case "name-plain"
       "Name one Id; src/Render/Name.hs:18; Agda/Syntax/Concrete/Name.hs:433"
       (n "x")
@@ -2686,7 +2771,7 @@ cases =
       (PTSInstance app y :: OutputConstraint C.Expr C.Expr)
   , Case "constraint-checkfundef"
       "OutputConstraint checkfundef; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540"
-      (PostponedCheckFunDef aq app (GenericException "ignored") :: OutputConstraint C.Expr C.Expr)
+      (PostponedCheckFunDef aq app ignoredErr :: OutputConstraint C.Expr C.Expr)
   , Case "constraint-checklock"
       "OutputConstraint checklock; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540"
       (CheckLock app y :: OutputConstraint C.Expr C.Expr)
@@ -2770,16 +2855,16 @@ cases =
       (defaultCheckModality)
   , Case "constraint-usable-all"
       "UsableAtMod verbalize modality all; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
-      (UsableAtMod (Modality irrelevant (Quantity0 Q0Inferred) Sharp (withStandardLock Negative)) app :: OutputConstraint C.Expr C.Expr)
+      (UsableAtMod (modality irrel (Quantity0 Q0Inferred) Sharp polNeg) app :: OutputConstraint C.Expr C.Expr)
   , Case "modality-all"
       "Modality component composition all; src/Render/Concrete.hs:43; Agda/Syntax/Common.hs:784"
-      (Modality irrelevant (Quantity0 Q0Inferred) Sharp (withStandardLock Negative))
+      (modality irrel (Quantity0 Q0Inferred) Sharp polNeg)
   , Case "constraint-usable-rel-rel-inferred"
       "UsableAtMod verbalize modality rel-rel-inferred; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
-      (UsableAtMod (setRelevance (Relevant ORelInferred) defaultModality) app :: OutputConstraint C.Expr C.Expr)
+      (UsableAtMod (setRelevance relevantI defaultModality) app :: OutputConstraint C.Expr C.Expr)
   , Case "modality-rel-rel-inferred"
       "Modality component composition rel-rel-inferred; src/Render/Concrete.hs:43; Agda/Syntax/Common.hs:784"
-      (setRelevance (Relevant ORelInferred) defaultModality)
+      (setRelevance relevantI defaultModality)
   , Case "constraint-usable-rel-rel-explicit"
       "UsableAtMod verbalize modality rel-rel-explicit; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
       (UsableAtMod (setRelevance (Relevant (ORelRelevant noRange)) defaultModality) app :: OutputConstraint C.Expr C.Expr)
@@ -2788,10 +2873,10 @@ cases =
       (setRelevance (Relevant (ORelRelevant noRange)) defaultModality)
   , Case "constraint-usable-rel-irr-inferred"
       "UsableAtMod verbalize modality rel-irr-inferred; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
-      (UsableAtMod (setRelevance (Irrelevant OIrrInferred) defaultModality) app :: OutputConstraint C.Expr C.Expr)
+      (UsableAtMod (setRelevance irrelevantI defaultModality) app :: OutputConstraint C.Expr C.Expr)
   , Case "modality-rel-irr-inferred"
       "Modality component composition rel-irr-inferred; src/Render/Concrete.hs:43; Agda/Syntax/Common.hs:784"
-      (setRelevance (Irrelevant OIrrInferred) defaultModality)
+      (setRelevance irrelevantI defaultModality)
   , Case "constraint-usable-rel-irr-dot"
       "UsableAtMod verbalize modality rel-irr-dot; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
       (UsableAtMod (setRelevance (Irrelevant (OIrrDot noRange)) defaultModality) app :: OutputConstraint C.Expr C.Expr)
@@ -2800,10 +2885,10 @@ cases =
       (setRelevance (Irrelevant (OIrrDot noRange)) defaultModality)
   , Case "constraint-usable-rel-irr-short"
       "UsableAtMod verbalize modality rel-irr-short; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
-      (UsableAtMod (setRelevance (Irrelevant (OIrrIrr noRange)) defaultModality) app :: OutputConstraint C.Expr C.Expr)
+      (UsableAtMod (setRelevance irrelevantDot defaultModality) app :: OutputConstraint C.Expr C.Expr)
   , Case "modality-rel-irr-short"
       "Modality component composition rel-irr-short; src/Render/Concrete.hs:43; Agda/Syntax/Common.hs:784"
-      (setRelevance (Irrelevant (OIrrIrr noRange)) defaultModality)
+      (setRelevance irrelevantDot defaultModality)
   , Case "constraint-usable-rel-irr-long"
       "UsableAtMod verbalize modality rel-irr-long; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
       (UsableAtMod (setRelevance (Irrelevant (OIrrIrrelevant noRange)) defaultModality) app :: OutputConstraint C.Expr C.Expr)
@@ -2812,10 +2897,10 @@ cases =
       (setRelevance (Irrelevant (OIrrIrrelevant noRange)) defaultModality)
   , Case "constraint-usable-rel-shape-inferred"
       "UsableAtMod verbalize modality rel-shape-inferred; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
-      (UsableAtMod (setRelevance (ShapeIrrelevant OShIrrInferred) defaultModality) app :: OutputConstraint C.Expr C.Expr)
+      (UsableAtMod (setRelevance shapeIrrI defaultModality) app :: OutputConstraint C.Expr C.Expr)
   , Case "modality-rel-shape-inferred"
       "Modality component composition rel-shape-inferred; src/Render/Concrete.hs:43; Agda/Syntax/Common.hs:784"
-      (setRelevance (ShapeIrrelevant OShIrrInferred) defaultModality)
+      (setRelevance shapeIrrI defaultModality)
   , Case "constraint-usable-rel-shape-dots"
       "UsableAtMod verbalize modality rel-shape-dots; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
       (UsableAtMod (setRelevance (ShapeIrrelevant (OShIrrDotDot noRange)) defaultModality) app :: OutputConstraint C.Expr C.Expr)
@@ -2914,34 +2999,34 @@ cases =
       (setCohesion Squash defaultModality)
   , Case "constraint-usable-pol-unused"
       "UsableAtMod verbalize modality pol-unused; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
-      (UsableAtMod (setModalPolarity (withStandardLock UnusedPolarity) defaultModality) app :: OutputConstraint C.Expr C.Expr)
+      (UsableAtMod (setPol polUnused defaultModality) app :: OutputConstraint C.Expr C.Expr)
   , Case "modality-pol-unused"
       "Modality component composition pol-unused; src/Render/Concrete.hs:43; Agda/Syntax/Common.hs:784"
-      (setModalPolarity (withStandardLock UnusedPolarity) defaultModality)
+      (setPol polUnused defaultModality)
   , Case "constraint-usable-pol-strict-positive"
       "UsableAtMod verbalize modality pol-strict-positive; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
-      (UsableAtMod (setModalPolarity (withStandardLock StrictlyPositive) defaultModality) app :: OutputConstraint C.Expr C.Expr)
+      (UsableAtMod (setPol polSPos defaultModality) app :: OutputConstraint C.Expr C.Expr)
   , Case "modality-pol-strict-positive"
       "Modality component composition pol-strict-positive; src/Render/Concrete.hs:43; Agda/Syntax/Common.hs:784"
-      (setModalPolarity (withStandardLock StrictlyPositive) defaultModality)
+      (setPol polSPos defaultModality)
   , Case "constraint-usable-pol-positive"
       "UsableAtMod verbalize modality pol-positive; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
-      (UsableAtMod (setModalPolarity (withStandardLock Positive) defaultModality) app :: OutputConstraint C.Expr C.Expr)
+      (UsableAtMod (setPol polPos defaultModality) app :: OutputConstraint C.Expr C.Expr)
   , Case "modality-pol-positive"
       "Modality component composition pol-positive; src/Render/Concrete.hs:43; Agda/Syntax/Common.hs:784"
-      (setModalPolarity (withStandardLock Positive) defaultModality)
+      (setPol polPos defaultModality)
   , Case "constraint-usable-pol-negative"
       "UsableAtMod verbalize modality pol-negative; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
-      (UsableAtMod (setModalPolarity (withStandardLock Negative) defaultModality) app :: OutputConstraint C.Expr C.Expr)
+      (UsableAtMod (setPol polNeg defaultModality) app :: OutputConstraint C.Expr C.Expr)
   , Case "modality-pol-negative"
       "Modality component composition pol-negative; src/Render/Concrete.hs:43; Agda/Syntax/Common.hs:784"
-      (setModalPolarity (withStandardLock Negative) defaultModality)
+      (setPol polNeg defaultModality)
   , Case "constraint-usable-pol-mixed"
       "UsableAtMod verbalize modality pol-mixed; src/Render/Interaction.hs:52; Agda/Interaction/BasicOps.hs:540; Agda/TypeChecking/Errors.hs:2287; Agda/TypeChecking/Errors.hs:2317"
-      (UsableAtMod (setModalPolarity (withStandardLock MixedPolarity) defaultModality) app :: OutputConstraint C.Expr C.Expr)
+      (UsableAtMod (setPol polMixed defaultModality) app :: OutputConstraint C.Expr C.Expr)
   , Case "modality-pol-mixed"
       "Modality component composition pol-mixed; src/Render/Concrete.hs:43; Agda/Syntax/Common.hs:784"
-      (setModalPolarity (withStandardLock MixedPolarity) defaultModality)
+      (setPol polMixed defaultModality)
   , Case "outputform-unblocked-none-norange"
       "OutputForm unblocked; problem ids none; norange; comma/parensNonEmpty; src/Render/Interaction.hs:25; Agda/Interaction/BasicOps.hs:520"
       (OutputForm noRange [] (UnblockOnAll Set.empty) oc :: OutputForm C.Expr C.Expr)
@@ -3022,49 +3107,49 @@ cases =
       (Pn () 8 2 4)
   , Case "interval-unit-empty"
       "prettyInterval empty; src/Render/Position.hs:28; Agda/Syntax/Common/Pretty.hs:169"
-      (Interval () (Pn () 1 1 1) (Pn () 1 1 1))
+      (ival () (Pn () 1 1 1) (Pn () 1 1 1))
   , Case "interval-none-empty"
       "interval file prefix none / empty; src/Render/Position.hs:57; Agda/Syntax/Common/Pretty.hs:186"
-      (Interval (Strict.Nothing) (Pn () 1 1 1) (Pn () 1 1 1) :: Interval)
+      (ival (Strict.Nothing) (Pn () 1 1 1) (Pn () 1 1 1) :: Interval)
   , Case "range-none-empty"
       "rangeToIntervalWithFile Just / none / empty; src/Render/Position.hs:74; Agda/Syntax/Common/Pretty.hs:190"
-      (intervalToRange (Strict.Nothing) (Interval () (Pn () 1 1 1) (Pn () 1 1 1)) :: Range)
+      (intervalToRange (Strict.Nothing) (ival () (Pn () 1 1 1) (Pn () 1 1 1)) :: Range)
   , Case "interval-file-empty"
       "interval file prefix file / empty; src/Render/Position.hs:57; Agda/Syntax/Common/Pretty.hs:186"
-      (Interval (Strict.Just rf) (Pn () 1 1 1) (Pn () 1 1 1) :: Interval)
+      (ival (Strict.Just rf) (Pn () 1 1 1) (Pn () 1 1 1) :: Interval)
   , Case "range-file-empty"
       "rangeToIntervalWithFile Just / file / empty; src/Render/Position.hs:74; Agda/Syntax/Common/Pretty.hs:190"
-      (intervalToRange (Strict.Just rf) (Interval () (Pn () 1 1 1) (Pn () 1 1 1)) :: Range)
+      (intervalToRange (Strict.Just rf) (ival () (Pn () 1 1 1) (Pn () 1 1 1)) :: Range)
   , Case "interval-unit-same-line"
       "prettyInterval same-line; src/Render/Position.hs:28; Agda/Syntax/Common/Pretty.hs:169"
-      (Interval () (Pn () 1 1 1) (Pn () 4 1 4))
+      (ival () (Pn () 1 1 1) (Pn () 4 1 4))
   , Case "interval-none-same-line"
       "interval file prefix none / same-line; src/Render/Position.hs:57; Agda/Syntax/Common/Pretty.hs:186"
-      (Interval (Strict.Nothing) (Pn () 1 1 1) (Pn () 4 1 4) :: Interval)
+      (ival (Strict.Nothing) (Pn () 1 1 1) (Pn () 4 1 4) :: Interval)
   , Case "range-none-same-line"
       "rangeToIntervalWithFile Just / none / same-line; src/Render/Position.hs:74; Agda/Syntax/Common/Pretty.hs:190"
-      (intervalToRange (Strict.Nothing) (Interval () (Pn () 1 1 1) (Pn () 4 1 4)) :: Range)
+      (intervalToRange (Strict.Nothing) (ival () (Pn () 1 1 1) (Pn () 4 1 4)) :: Range)
   , Case "interval-file-same-line"
       "interval file prefix file / same-line; src/Render/Position.hs:57; Agda/Syntax/Common/Pretty.hs:186"
-      (Interval (Strict.Just rf) (Pn () 1 1 1) (Pn () 4 1 4) :: Interval)
+      (ival (Strict.Just rf) (Pn () 1 1 1) (Pn () 4 1 4) :: Interval)
   , Case "range-file-same-line"
       "rangeToIntervalWithFile Just / file / same-line; src/Render/Position.hs:74; Agda/Syntax/Common/Pretty.hs:190"
-      (intervalToRange (Strict.Just rf) (Interval () (Pn () 1 1 1) (Pn () 4 1 4)) :: Range)
+      (intervalToRange (Strict.Just rf) (ival () (Pn () 1 1 1) (Pn () 4 1 4)) :: Range)
   , Case "interval-unit-multiline"
       "prettyInterval multiline; src/Render/Position.hs:28; Agda/Syntax/Common/Pretty.hs:169"
-      (Interval () (Pn () 1 1 1) (Pn () 8 2 4))
+      (ival () (Pn () 1 1 1) (Pn () 8 2 4))
   , Case "interval-none-multiline"
       "interval file prefix none / multiline; src/Render/Position.hs:57; Agda/Syntax/Common/Pretty.hs:186"
-      (Interval (Strict.Nothing) (Pn () 1 1 1) (Pn () 8 2 4) :: Interval)
+      (ival (Strict.Nothing) (Pn () 1 1 1) (Pn () 8 2 4) :: Interval)
   , Case "range-none-multiline"
       "rangeToIntervalWithFile Just / none / multiline; src/Render/Position.hs:74; Agda/Syntax/Common/Pretty.hs:190"
-      (intervalToRange (Strict.Nothing) (Interval () (Pn () 1 1 1) (Pn () 8 2 4)) :: Range)
+      (intervalToRange (Strict.Nothing) (ival () (Pn () 1 1 1) (Pn () 8 2 4)) :: Range)
   , Case "interval-file-multiline"
       "interval file prefix file / multiline; src/Render/Position.hs:57; Agda/Syntax/Common/Pretty.hs:186"
-      (Interval (Strict.Just rf) (Pn () 1 1 1) (Pn () 8 2 4) :: Interval)
+      (ival (Strict.Just rf) (Pn () 1 1 1) (Pn () 8 2 4) :: Interval)
   , Case "range-file-multiline"
       "rangeToIntervalWithFile Just / file / multiline; src/Render/Position.hs:74; Agda/Syntax/Common/Pretty.hs:190"
-      (intervalToRange (Strict.Just rf) (Interval () (Pn () 1 1 1) (Pn () 8 2 4)) :: Range)
+      (intervalToRange (Strict.Just rf) (ival () (Pn () 1 1 1) (Pn () 8 2 4)) :: Range)
   , Case "range-none"
       "rangeToIntervalWithFile Nothing; src/Render/Position.hs:74; Agda/Syntax/Common/Pretty.hs:190"
       (noRange :: Range)
@@ -3253,22 +3338,22 @@ cases =
       (CPUTime (1000000000000000))
   , Case "expr-section-beginning-before"
       "operator merge/qualification boundary beginning-before; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange (C.QName (parts [C.Id "if",C.Hole,C.Id "then"])) amb (L1.fromList [na (Placeholder Beginning)]))
+      (C.OpApp noRange (C.QName (parts [C.Id "if",C.Hole,C.Id "then"])) amb (ne [na (Placeholder Beginning)]))
   , Case "expr-section-beginning-before-noafter"
       "operator merge/qualification boundary beginning-before-noafter; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange (C.QName (parts [C.Id "prefix",C.Hole])) amb (L1.fromList [na (Placeholder Beginning)]))
+      (C.OpApp noRange (C.QName (parts [C.Id "prefix",C.Hole])) amb (ne [na (Placeholder Beginning)]))
   , Case "expr-section-qualified-prefix"
       "operator merge/qualification boundary qualified-prefix; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange (C.Qual (n "M") (C.QName (parts [C.Id "prefix",C.Hole]))) amb (L1.fromList [opArg app]))
+      (C.OpApp noRange (C.Qual (n "M") (C.QName (parts [C.Id "prefix",C.Hole]))) amb (ne [opArg app]))
   , Case "expr-section-hidden-placeholder"
       "operator merge/qualification boundary hidden-placeholder; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131; src/Render/Concrete.hs:872; Agda/Syntax/Concrete/Pretty.hs:622"
-      (C.OpApp noRange op amb (L1.fromList [arg Hidden (named "a" (Placeholder Beginning)),opArg y]))
+      (C.OpApp noRange op amb (ne [arg Hidden (named "a" (Placeholder Beginning)),opArg y]))
   , Case "expr-knownident-aspect"
       "KnownIdent nonempty aspect; src/Render/Concrete.hs:73; Agda/Syntax/Concrete/Pretty.hs:131"
-      (C.KnownIdent asp (q "f"))
+      (C.KnownIdent knownAsp (q "f"))
   , Case "tbind-meta-attributes"
       "anonymous meta domain takes NamedBinding attributes, not typed helpers; src/Render/Concrete.hs:283; Agda/Syntax/Concrete/Pretty.hs:276"
-      (C.TBind noRange (L1.singleton (Arg (setLock (IsLock LockOLock) (setModalPolarity (withStandardLock Negative) defaultArgInfo)) (Named Nothing (C.Binder Nothing UserBinderName ((bn "x") { C.bnameTactic = tac, C.bnameIsFinite = True }))))) meta)
+      (C.TBind noRange (L1.singleton (Arg (setLock (IsLock LockOLock) (setPol polNeg defaultArgInfo)) (Named Nothing (binder Nothing ((bn "x") { C.bnameTactic = tac, C.bnameIsFinite = True }))))) meta)
   , Case "decl-record-erased-anonymous"
       "renderErased suppresses quantity on underscore; Agda does not; src/Render/Concrete.hs:405; Agda/Syntax/Concrete/Pretty.hs:381"
       (C.Record noRange (Erased Q0Inferred) anon [] [] x [])
