@@ -206,7 +206,7 @@ renderCohesion a d =
 instance (Render nm, Render p, Render e) => Render (RewriteEqn' qn nm p e) where
   render = \case
     Rewrite es -> prefixedThings (text "rewrite") (render . snd <$> toList es)
-    Invert _ pes -> prefixedThings (text "with") (namedWith <$> toList pes)
+    Invert _ pes -> prefixedThings (text invertKeyword) (namedWith <$> toList pes)
       where
         namedWith (Named nm (p, e)) =
           let patexp = render p <+> "<-" <+> render e
@@ -214,6 +214,14 @@ instance (Render nm, Render p, Render e) => Render (RewriteEqn' qn nm p e) where
                 Nothing -> patexp
                 Just n -> render n <+> ":" <+> patexp
     LeftLet pes  -> prefixedThings (text "using") [render p <+> "<-" <+> render e | (p, e) <- List1.toList pes]
+
+-- | The keyword Agda prints before the clauses of an 'Invert'
+invertKeyword :: String
+#if MIN_VERSION_Agda(2,9,0)
+invertKeyword = "with"
+#else
+invertKeyword = "invert"
+#endif
 
 prefixedThings :: Inlines -> [Inlines] -> Inlines
 prefixedThings kw = \case
