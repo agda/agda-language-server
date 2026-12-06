@@ -38,6 +38,7 @@ import qualified Agda.Utils.List1 as L1
 import qualified Agda.Utils.List2 as L2
 import qualified Agda.Utils.Set1 as Set1
 import Agda.Utils.FileName (mkAbsolute, AbsolutePath)
+import System.Info (os)
 import Render.Class (Render)
 import Render.Concrete ()
 import Render.Interaction ()
@@ -124,7 +125,7 @@ ll :: C.RewriteEqn
 ll = LeftLet (L1.singleton (p, x))
 
 path :: AbsolutePath
-path = mkAbsolute "/render-cases/Example.agda"
+path = mkAbsolute (if os == "mingw32" then "C:\\render-cases\\Example.agda" else "/render-cases/Example.agda")
 
 rf :: RangeFile
 rf = mkRangeFile path Nothing
