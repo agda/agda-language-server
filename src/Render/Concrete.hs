@@ -575,24 +575,20 @@ instance Render Declaration where
             , "=" <+> render rec <+> "{{...}}"
             ]
 #else
-      ModuleMacro _ _er x m open i -> case m of
-        (SectionApp _ [] e)
-          | open == DoOpen,
-            isNoName x ->
-              fsep
-                [ render open,
-                  render e,
-                  render i
-                ]
-        (SectionApp _ tel e) ->
-          fsep
-            [ render open <+> "module" <+> render x <+> fcat (fmap render tel),
-              "=" <+> render e <+> render i
+      ModuleMacro _ NotErased{} x (SectionApp _ [] e) DoOpen i
+        | isNoName x ->
+        sep [ render DoOpen
+            , render e
+            , render i
             ]
-        (RecordModuleInstance _ rec) ->
-          fsep
-            [ render open <+> "module" <+> render x,
-              "=" <+> render rec <+> "{{...}}"
+      ModuleMacro _ erased x (SectionApp _ tel e) open i ->
+        sep [ render open <+> "module" <+>
+              renderErased erased (render x) <+> fsep (map render tel)
+            , "=" <+> render e <+> render i
+            ]
+      ModuleMacro _ erased x (RecordModuleInstance _ rec) open _i ->
+        sep [ render open <+> "module" <+> renderErased erased (render x)
+            , "=" <+> render rec <+> "{{...}}"
             ]
 #endif
       Open _ x i -> hsep ["open", render x, render i]
