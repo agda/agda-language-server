@@ -393,7 +393,11 @@ instance Render LHSCore where
       then doc
       else sep $ parens doc : fmap (parens . render) ps
     where
+#if MIN_VERSION_Agda(2,8,0)
       doc = sep $ toList (render h <$ wps)
+#else
+      doc = sep $ render h : fmap (("|" <+>) . render) (toList wps)
+#endif
   render (LHSEllipsis r p) = "..."
 
 instance Render ModuleApplication where
@@ -730,8 +734,13 @@ instance Render Pragma where
       Terminating -> "TERMINATING"
       TerminationMeasure _ x -> hsep ["MEASURE", render x]
   render (NoCoverageCheckPragma _) = "NON_COVERING"
+#if MIN_VERSION_Agda(2,8,0)
   render (WarningOnUsage _ nm str) = hsep ["WARNING_ON_USAGE", render nm, text $ show str]
   render (WarningOnImport _ str) = hsep ["WARNING_ON_IMPORT", text $ show str]
+#else
+  render (WarningOnUsage _ nm str) = hsep ["WARNING_ON_USAGE", render nm, text (T.unpack str)]
+  render (WarningOnImport _ str) = hsep ["WARNING_ON_IMPORT", text (T.unpack str)]
+#endif
   render (CatchallPragma _) = "CATCHALL"
   render (DisplayPragma _ lhs rhs) = "DISPLAY" <+> fsep [render lhs <+> "=", render rhs]
   render (NoPositivityCheckPragma _) = "NO_POSITIVITY_CHECK"
