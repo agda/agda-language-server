@@ -20,6 +20,9 @@ module Render.RichText
     annotateAspect,
     hlNumber,
     hlString,
+    hlKeyword,
+    hlKeyword29,
+    hlPragma29,
     -- combinators
     (<+>),
     (<?>),
@@ -49,7 +52,7 @@ where
 -- import qualified Agda.Interaction.Options   as Agda
 -- import qualified Agda.Syntax.Concrete.Glyph as Agda
 import Agda.Interaction.Highlighting.Common (toAtoms)
-import Agda.Interaction.Highlighting.Precise (Aspect (Number, String), Aspects (..))
+import Agda.Interaction.Highlighting.Precise (Aspect (Keyword, Number, Pragma, String), Aspects (..))
 import qualified Agda.Syntax.Position as Agda
 import qualified Agda.Utils.FileName as Agda
 import Agda.Utils.List (caseList, last1)
@@ -218,9 +221,20 @@ annotateAspect :: Aspect -> Inlines -> Inlines
 annotateAspect a = annotate mempty {aspect = Just a}
 
 -- | Like Agda's helpers of the same names
-hlNumber, hlString :: Inlines -> Inlines
+hlNumber, hlString, hlKeyword :: Inlines -> Inlines
 hlNumber = annotateAspect Number
 hlString = annotateAspect String
+hlKeyword = annotateAspect Keyword
+
+-- | For the keywords and pragma arguments that Agda labels only since 2.9
+hlKeyword29, hlPragma29 :: Inlines -> Inlines
+#if MIN_VERSION_Agda(2,9,0)
+hlKeyword29 = hlKeyword
+hlPragma29 = annotateAspect Pragma
+#else
+hlKeyword29 = id
+hlPragma29 = id
+#endif
 
 -- | The text of the inlines, as a client would show it. Unlike 'show',
 -- it puts no space between adjacent inlines: '<>' joins them with no
