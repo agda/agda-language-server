@@ -15,6 +15,9 @@ module Render.RichText
     linkRange,
     linkHole,
     icon,
+    -- highlighting
+    annotate,
+    annotateAspect,
     -- combinators
     (<+>),
     (<?>),
@@ -43,6 +46,8 @@ where
 
 -- import qualified Agda.Interaction.Options   as Agda
 -- import qualified Agda.Syntax.Concrete.Glyph as Agda
+import Agda.Interaction.Highlighting.Common (toAtoms)
+import Agda.Interaction.Highlighting.Precise (Aspect, Aspects (..))
 import qualified Agda.Syntax.Position as Agda
 import qualified Agda.Utils.FileName as Agda
 import Agda.Utils.List (caseList, last1)
@@ -186,6 +191,29 @@ data Inline
   deriving (Generic)
 
 instance ToJSON Inline
+
+-- | Like Agda's 'annotate': labels the text with the aspects, as one
+-- @agda-aspect-*@ class for each of Agda's names for them
+annotate :: Aspects -> Inlines -> Inlines
+annotate asp
+  | null classes = id
+  | otherwise = go
+  where
+    classes = map ("agda-aspect-" ++) (toAtoms asp)
+    go = Inlines . fmap inline . unInlines
+    inline = \case
+      Text s cs -> Text s (classes ++ cs)
+      Link range xs cs -> Link range (go xs) cs
+      Horz xs -> Horz (map go xs)
+      Vert xs -> Vert (map go xs)
+      Parn x -> Parn (go x)
+      PrHz xs -> PrHz (map go xs)
+      Icon s cs -> Icon s cs
+      Hole i -> Hole i
+
+-- | Like Agda's 'annotateAspect': 'annotate' with a single aspect
+annotateAspect :: Aspect -> Inlines -> Inlines
+annotateAspect a = annotate mempty {aspect = Just a}
 
 -- | The text of the inlines, as a client would show it. Unlike 'show',
 -- it puts no space between adjacent inlines: '<>' joins them with no

@@ -5,6 +5,7 @@
 
 module Render.Concrete where
 
+import Agda.Interaction.Highlighting.Precise () -- instance Monoid Aspects
 import Agda.Syntax.Common
 import Agda.Syntax.Common.Pretty (prettyShow)
 import Agda.Syntax.Concrete
@@ -17,7 +18,7 @@ import Agda.Utils.List1 as List1 (fromList, toList, List1)
 import qualified Agda.Utils.List1 as List1
 import qualified Agda.Utils.List2 as List2
 import Agda.Utils.Null
-import Data.Maybe (fromMaybe, isNothing, maybeToList)
+import Data.Maybe (isNothing, maybeToList)
 import qualified Data.Strict.Maybe as Strict
 import qualified Data.Text as T
 import Render.Class
@@ -85,19 +86,18 @@ instance Render Expr where
         AppView e1 args -> fsep $ render e1 : fmap render args
     RawApp _ es -> fsep $ fmap render (List2.toList es)
 #if MIN_VERSION_Agda(2,8,0)
-    OpApp _ q _ es -> fsep $ renderOpApp280 (Asp.Name Nothing True) q es
+    OpApp _ q _ es -> fsep $ renderOpApp280 unknownOpAspects q es
     WithApp _ e es -> fsep $ render e : fmap (("|" <+>) . render) (toList es)
 #if MIN_VERSION_Agda(2,9,0)
-    KnownOpApp asp _ q _ es -> fsep $ renderOpApp280 (fromMaybe (Asp.Name Nothing True) (Asp.aspect asp)) q es
-    -- Agda only adds highlighting here
-    Highlighted _ e -> render e
+    KnownOpApp asp _ q _ es -> fsep $ renderOpApp280 asp q es
+    Highlighted asp e -> annotate asp (render e)
 #else
-    KnownOpApp nk _ q _ es -> fsep $ renderOpApp280 (Asp.Name (Just nk) True) q es
+    KnownOpApp nk _ q _ es -> fsep $ renderOpApp280 (opAspects (Just nk)) q es
 #endif
 #else
-    OpApp _ q _ es -> fsep $ renderOpApp q es
+    OpApp _ q _ es -> fsep $ renderOpApp unknownOpAspects q es
     WithApp _ e es -> fsep $ render e : fmap ((text' ["delimiter"] "|" <+>) . render) es
-    KnownOpApp _ _ q _ es -> fsep $ renderOpApp q es
+    KnownOpApp nk _ q _ es -> fsep $ renderOpApp (opAspects (Just nk)) q es
 #endif
     HiddenArg _ e -> braces' $ render e
     InstanceArg _ e -> dbraces $ render e
@@ -161,7 +161,11 @@ instance Render Expr where
     Equal _ a b -> render a <+> "=" <+> render b
     Ellipsis _ -> "..."
     Generalized e -> render e
-    KnownIdent _ q -> render q
+#if MIN_VERSION_Agda(2,9,0)
+    KnownIdent asp q -> annotate asp (render q)
+#else
+    KnownIdent nk q -> annotateAspect (Asp.Name (Just nk) False) (render q)
+#endif
     where
       absurd NotHidden = "()"
       absurd Instance {} = dbraces mempty
@@ -790,7 +794,7 @@ instance Render Pattern where
     IdentP _ x -> render x
     AppP p1 p2 -> fsep [render p1, render p2]
     RawAppP _ ps -> fsep $ fmap render (List2.toList ps)
-    OpAppP _ q _ ps -> fsep $ renderOpApp q (fmap (fmap (fmap (NoPlaceholder Strict.Nothing))) (toList ps))
+    OpAppP _ q _ ps -> fsep $ renderOpApp unknownOpAspects q (fmap (fmap (fmap (NoPlaceholder Strict.Nothing))) (toList ps))
     HiddenP _ p -> braces' $ render p
     InstanceP _ p -> dbraces $ render p
     ParenP _ p -> parens $ render p
@@ -820,14 +824,27 @@ bracesAndSemicolons :: [Inlines] -> Inlines
 bracesAndSemicolons [] = "{}"
 bracesAndSemicolons (d : ds) = sep (["{" <+> d] ++ fmap (";" <+>) ds ++ ["}"])
 
+-- | The aspects of the name parts of an operator whose kind is not known
+unknownOpAspects :: Asp.Aspects
+#if MIN_VERSION_Agda(2,9,0)
+unknownOpAspects = mempty
+#else
+unknownOpAspects = opAspects Nothing
+
+-- | The aspects of the name parts of an operator
+opAspects :: Maybe Asp.NameKind -> Asp.Aspects
+opAspects nk = mempty {Asp.aspect = Just (Asp.Name nk True)}
+#endif
+
 -- `prettyOpApp` for Agda 2.7.0.1 and below
 renderOpApp ::
   forall a.
   (Render a) =>
+  Asp.Aspects ->
   QName ->
   [NamedArg (MaybePlaceholder a)] ->
   [Inlines]
-renderOpApp q args = merge [] $ prOp moduleNames concreteNames args
+renderOpApp asp q args = merge [] $ prOp moduleNames concreteNames args
   where
     -- ms: the module part of the name.
     moduleNames = List1.init (qnameParts q)
@@ -844,7 +861,7 @@ renderOpApp q args = merge [] $ prOp moduleNames concreteNames args
     -- Module qualifier needs to go on section holes (#3072)
     prOp _ (Hole : _) [] = __IMPOSSIBLE__
     prOp ms (Id x : xs) es =
-      ( qual ms $ render $ simpleName x,
+      ( qual ms $ annotate asp $ render $ simpleName x,
         Nothing
       )
         : prOp [] xs es
@@ -888,7 +905,7 @@ qualifier Nothing k = k
 renderOpApp280 :: 
   forall a.
   (Render a) =>
-  Asp.Aspect ->
+  Asp.Aspects ->
   QName ->
   List1 (NamedArg (MaybePlaceholder a)) ->
   [Inlines]
@@ -908,7 +925,7 @@ renderOpApp280 asp q es = merge [] $ prOp ms xs $ List1.toList es
         NoPlaceholder {} -> (render e, Nothing) : prOp ms xs es
           -- Module qualifier needs to go on section holes (#3072)
     prOp _  (Hole : _)  []       = __IMPOSSIBLE__
-    prOp ms (Id x : xs) es       = ( qual ms $ render $ simpleName x
+    prOp ms (Id x : xs) es       = ( qual ms $ annotate asp $ render $ simpleName x
                                    , Nothing
                                    ) : prOp [] xs es
       -- Qualify the name part with the module.
