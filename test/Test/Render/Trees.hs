@@ -44,7 +44,7 @@ checkLabels (Case name _ tree) =
 
 -- | The labels that are not compared
 ignored :: [String]
-ignored = ["symbol", "keyword", "pragma"]
+ignored = ["symbol"]
 
 -- | A text, each character with its labels
 type Labelled = [(Char, [String])]
