@@ -9,7 +9,9 @@ if [ "$(brew list | grep icu4c)" = "" ]
 fi
 
 # get the directory of the DDLs we want (icuuc, icui18n, icudata)
-dylib_dir=$(dirname "$(brew list icu4c | grep icuuc.dylib)")
+# This is the ICU that PKG_CONFIG_PATH builds against. "brew list icu4c"
+# can name a version that is not installed.
+dylib_dir="$(brew --prefix)/opt/icu4c/lib"
 
 # find the path of "als"
 executable=$(find "$(stack path --local-install-root)"/bin -name "als")
