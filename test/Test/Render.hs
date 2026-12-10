@@ -6,4 +6,4 @@ import Test.Tasty
 import qualified Test.Render.Trees as Trees
 
 tests :: TestTree
-tests = testGroup "Render" [Trees.tests]
+tests = testGroup "Render" [Trees.tests, Trees.labels]
