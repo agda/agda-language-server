@@ -11,10 +11,10 @@ import Render.RichText
 
 -- | Literal
 instance Render Literal where
-  render (LitNat n) = text $ show n
-  render (LitWord64 n) = text $ show n
-  render (LitFloat d) = text $ toStringWithoutDotZero d
-  render (LitString s) = text $ showText s ""
-  render (LitChar c) = text $ "'" ++ showChar' c "'"
+  render (LitNat n) = hlNumber $ text $ show n
+  render (LitWord64 n) = hlNumber $ text $ show n
+  render (LitFloat d) = hlNumber $ text $ toStringWithoutDotZero d
+  render (LitString s) = hlString $ text $ showText s ""
+  render (LitChar c) = hlString $ text $ "'" ++ showChar' c "'"
   render (LitQName x) = render x
   render (LitMeta _ x) = render x

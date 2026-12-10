@@ -18,6 +18,8 @@ module Render.RichText
     -- highlighting
     annotate,
     annotateAspect,
+    hlNumber,
+    hlString,
     -- combinators
     (<+>),
     (<?>),
@@ -47,7 +49,7 @@ where
 -- import qualified Agda.Interaction.Options   as Agda
 -- import qualified Agda.Syntax.Concrete.Glyph as Agda
 import Agda.Interaction.Highlighting.Common (toAtoms)
-import Agda.Interaction.Highlighting.Precise (Aspect, Aspects (..))
+import Agda.Interaction.Highlighting.Precise (Aspect (Number, String), Aspects (..))
 import qualified Agda.Syntax.Position as Agda
 import qualified Agda.Utils.FileName as Agda
 import Agda.Utils.List (caseList, last1)
@@ -214,6 +216,11 @@ annotate asp
 -- | Like Agda's 'annotateAspect': 'annotate' with a single aspect
 annotateAspect :: Aspect -> Inlines -> Inlines
 annotateAspect a = annotate mempty {aspect = Just a}
+
+-- | Like Agda's helpers of the same names
+hlNumber, hlString :: Inlines -> Inlines
+hlNumber = annotateAspect Number
+hlString = annotateAspect String
 
 -- | The text of the inlines, as a client would show it. Unlike 'show',
 -- it puts no space between adjacent inlines: '<>' joins them with no
