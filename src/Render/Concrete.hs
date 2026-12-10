@@ -34,7 +34,7 @@ import qualified Agda.Syntax.Common.Aspect as Asp
 
 instance (Render a) => Render (TacticAttribute' a) where
   render (TacticAttribute Nothing) = mempty
-  render (TacticAttribute (Just t)) = "@" <> parens ("tactic" <> " " <> render t)
+  render (TacticAttribute (Just t)) = "@" <> parens (hlKeyword29 "tactic" <> " " <> render t)
 
 instance (Render a) => Render (Ranged a) where
   render = render . rangedThing
@@ -121,8 +121,8 @@ instance Render Expr where
         ]
     Let _ ds me ->
       sep
-        [ "let" <+> vcat (fmap render (toList ds)),
-          maybe mempty (\e -> "in" <+> render e) me
+        [ hlKeyword "let" <+> vcat (fmap render (toList ds)),
+          maybe mempty (\e -> hlKeyword "in" <+> render e) me
         ]
     Paren _ e -> parens $ render e
 #if MIN_VERSION_Agda(2,9,0)
@@ -135,27 +135,27 @@ instance Render Expr where
         [e] -> leftIdiomBrkt <+> render e <+> rightIdiomBrkt
         e : es -> leftIdiomBrkt <+> render e <+> fsep (fmap (("|" <+>) . render) es) <+> rightIdiomBrkt
 #if MIN_VERSION_Agda(2,9,0)
-    DoBlock _ q ss -> qualifier q $ "do" <+> vcat (fmap render (toList ss))
+    DoBlock _ q ss -> qualifier q $ hlKeyword "do" <+> vcat (fmap render (toList ss))
 #else
-    DoBlock _ ss -> "do" <+> vcat (fmap render (toList ss))
+    DoBlock _ ss -> hlKeyword "do" <+> vcat (fmap render (toList ss))
 #endif
     As _ x e -> render x <> "@" <> render e
     Dot _ e -> "." <> render e
     DoubleDot _ e -> ".." <> render e
     Absurd _ -> "()"
 #if MIN_VERSION_Agda(2,8,0)
-    Rec _ _ xs -> sep ["record", bracesAndSemicolons (fmap render xs)]
+    Rec _ _ xs -> sep [hlKeyword "record", bracesAndSemicolons (fmap render xs)]
     RecUpdate _ _ e xs ->
-      sep ["record" <+> render e, bracesAndSemicolons (fmap render xs)]
+      sep [hlKeyword "record" <+> render e, bracesAndSemicolons (fmap render xs)]
 #else
-    Rec _ xs -> sep ["record", bracesAndSemicolons (fmap render xs)]
+    Rec _ xs -> sep [hlKeyword "record", bracesAndSemicolons (fmap render xs)]
     RecUpdate _ e xs ->
-      sep ["record" <+> render e, bracesAndSemicolons (fmap render xs)]
+      sep [hlKeyword "record" <+> render e, bracesAndSemicolons (fmap render xs)]
 #endif
-    Quote _ -> "quote"
-    QuoteTerm _ -> "quoteTerm"
-    Unquote _ -> "unquote"
-    Tactic _ t -> "tactic" <+> render t
+    Quote _ -> hlKeyword "quote"
+    QuoteTerm _ -> hlKeyword "quoteTerm"
+    Unquote _ -> hlKeyword "unquote"
+    Tactic _ t -> hlKeyword "tactic" <+> render t
     -- Andreas, 2011-10-03 print irrelevant things as .(e)
     DontCare e -> "." <> parens (render e)
     Equal _ a b -> render a <+> "=" <+> render b
@@ -291,7 +291,7 @@ instance Render LamBinding where
 
 -- | TypedBinding
 instance Render TypedBinding where
-  render (TLet _ ds) = parens $ "let" <+> vcat (fmap render (toList ds))
+  render (TLet _ ds) = parens $ hlKeyword29 "let" <+> vcat (fmap render (toList ds))
   render (TBind _ xs (Underscore _ Nothing)) =
     fsep (fmap (render . NamedBinding True) (toList xs))
   render (TBind _ binders e) =
@@ -350,19 +350,19 @@ instance Render WhereClause where
   render NoWhere = mempty
   render (AnyWhere _range [Module _ NotErased {} x [] ds])
     | isNoName (unqualify x) =
-        vcat ["where", vcat $ fmap render ds]
-  render (AnyWhere _range ds) = vcat ["where", vcat $ fmap render ds]
+        vcat [hlKeyword29 "where", vcat $ fmap render ds]
+  render (AnyWhere _range ds) = vcat [hlKeyword29 "where", vcat $ fmap render ds]
   render (SomeWhere _ erased m a ds) =
     vcat
       [ hsep $
           privateWhenUserWritten
             a
-            ["module", renderErased erased (render m), "where"],
+            [hlKeyword29 "module", renderErased erased (render m), hlKeyword29 "where"],
         vcat $ map render ds
       ]
     where
       privateWhenUserWritten = \case
-        PrivateAccess _ UserWritten -> ("private" :)
+        PrivateAccess _ UserWritten -> (hlKeyword29 "private" :)
         _ -> id
 
 instance Render LHS where
@@ -370,7 +370,7 @@ instance Render LHS where
     sep
       [ render p,
         if null eqs then mempty else fsep $ fmap render eqs,
-        prefixedThings "with" (fmap renderWithd es)
+        prefixedThings (hlKeyword29 "with") (fmap renderWithd es)
       ]
     where
       renderWithd :: WithExpr -> Inlines
@@ -417,9 +417,9 @@ instance Render DoStmt where
     fsep [render p <+> "←", render e, prCs cs]
     where
       prCs [] = mempty
-      prCs cs' = fsep ["where", vcat (fmap render cs')]
+      prCs cs' = fsep [hlKeyword29 "where", vcat (fmap render cs')]
   render (DoThen e) = render e
-  render (DoLet _ ds) = "let" <+> vcat (render <$> toList ds)
+  render (DoLet _ ds) = hlKeyword29 "let" <+> vcat (render <$> toList ds)
 
 instance Render Declaration where
   renderList = vcat . fmap render
@@ -452,14 +452,14 @@ instance Render Declaration where
                       TypeSig (setRelevance Relevant i) tac x e
 #endif
         where
-          mkInst (InstanceDef _) f = sep ["instance", f]
+          mkInst (InstanceDef _) f = sep [hlKeyword29 "instance", f]
           mkInst NotInstanceDef f = f
           mkOverlap i d
-            | isYesOverlap i = "overlap" <+> d
+            | isYesOverlap i = hlKeyword29 "overlap" <+> d
             | otherwise = d
       Field _ fs ->
         sep
-          [ "field",
+          [ hlKeyword29 "field",
             vcat (fmap render fs)
           ]
 #if MIN_VERSION_Agda(2,9,0)
@@ -483,7 +483,7 @@ instance Render Declaration where
       DataSig _ er x tel e ->
         fsep
           [ hsep
-              [ "data",
+              [ hlKeyword29 "data",
                 renderErased er (render x),
                 fcat (fmap render tel)
               ],
@@ -495,31 +495,31 @@ instance Render Declaration where
       Data _ er x tel e cs ->
         fsep
           [ hsep
-              [ "data",
+              [ hlKeyword29 "data",
                 renderErased er (render x),
                 fcat (fmap render tel)
               ],
             hsep
               [ ":",
                 render e,
-                "where"
+                hlKeyword29 "where"
               ],
             vcat $ fmap render cs
           ]
       DataDef _ x tel cs ->
         sep
           [ hsep
-              [ "data",
+              [ hlKeyword29 "data",
                 render x,
                 fcat (fmap render tel)
               ],
-            "where",
+            hlKeyword29 "where",
             vcat $ fmap render cs
           ]
       RecordSig _ er x tel e ->
         sep
           [ hsep
-              [ "record",
+              [ hlKeyword29 "record",
                 renderErased er (render x),
                 fcat (fmap render tel)
               ],
@@ -531,9 +531,9 @@ instance Render Declaration where
       Record _ erased x dir tel e cs -> pRecord erased x dir tel (Just e) cs
       RecordDef _ x dir tel cs -> pRecord defaultErased x dir tel Nothing cs
       Infix f xs -> render f <+> fsep (punctuate "," $ fmap render (toList xs))
-      Syntax n _ -> "syntax" <+> render n <+> "..."
+      Syntax n _ -> hlKeyword29 "syntax" <+> render n <+> "..."
       PatternSyn _ n as p ->
-        "pattern"
+        hlKeyword29 "pattern"
           <+> render n
           <+> fsep (fmap render as)
           <+> "="
@@ -551,10 +551,10 @@ instance Render Declaration where
       Module _ er x tel ds ->
         fsep
           [ hsep
-              [ "module",
+              [ hlKeyword29 "module",
                 renderErased er (render x),
                 fcat (fmap render tel),
-                "where"
+                hlKeyword29 "where"
               ],
             vcat $ fmap render ds
           ]
@@ -570,12 +570,12 @@ instance Render Declaration where
             , render i
             ]
       ModuleMacro _ erased x (SectionApp _ tel y es) open i ->
-        sep [ render open <+> "module" <+>
+        sep [ render open <+> hlKeyword29 "module" <+>
               renderErased erased (render x) <+> fsep (map render tel)
             , fsep $ concat [ [ "=", render y ], map render es, [ render i ] ]
             ]
       ModuleMacro _ erased x (RecordModuleInstance _ rec) open _i ->
-        sep [ render open <+> "module" <+> renderErased erased (render x)
+        sep [ render open <+> hlKeyword29 "module" <+> renderErased erased (render x)
             , "=" <+> render rec <+> "{{...}}"
             ]
 #else
@@ -586,52 +586,52 @@ instance Render Declaration where
             , render i
             ]
       ModuleMacro _ erased x (SectionApp _ tel e) open i ->
-        sep [ render open <+> "module" <+>
+        sep [ render open <+> hlKeyword29 "module" <+>
               renderErased erased (render x) <+> fsep (map render tel)
             , "=" <+> render e <+> render i
             ]
       ModuleMacro _ erased x (RecordModuleInstance _ rec) open _i ->
-        sep [ render open <+> "module" <+> renderErased erased (render x)
+        sep [ render open <+> hlKeyword29 "module" <+> renderErased erased (render x)
             , "=" <+> render rec <+> "{{...}}"
             ]
 #endif
-      Open _ x i -> hsep ["open", render x, render i]
+      Open _ x i -> hsep [hlKeyword29 "open", render x, render i]
 #if MIN_VERSION_Agda(2,9,0)
       Import open _ x rn i ->
-        hsep [render open, "import", render x, as rn, render i]
+        hsep [render open, hlKeyword29 "import", render x, as rn, render i]
         where
-          as (Left y) = "as" <+> render (asName y)
+          as (Left y) = hlKeyword29 "as" <+> render (asName y)
           as (Right args) = fsep (map render args)
 #else
       Import _ x rn open i ->
-        hsep [render open, "import", render x, as rn, render i]
+        hsep [render open, hlKeyword29 "import", render x, as rn, render i]
         where
           as Nothing = mempty
-          as (Just y) = "as" <+> render (asName y)
+          as (Just y) = hlKeyword29 "as" <+> render (asName y)
 #endif
       UnquoteDecl _ xs t ->
-        fsep ["unquoteDecl" <+> fsep (fmap render xs) <+> "=", render t]
+        fsep [hlKeyword29 "unquoteDecl" <+> fsep (fmap render xs) <+> "=", render t]
       UnquoteDef _ xs t ->
-        fsep ["unquoteDef" <+> fsep (fmap render xs) <+> "=", render t]
+        fsep [hlKeyword29 "unquoteDef" <+> fsep (fmap render xs) <+> "=", render t]
       Pragma pr -> sep ["{-#" <+> render pr, "#-}"]
       UnquoteData _ x xs e ->
-        fsep [hsep ["unquoteData", render x, fsep (fmap render xs), "="], render e]
+        fsep [hsep [hlKeyword29 "unquoteData", render x, fsep (fmap render xs), "="], render e]
       Opaque _ ds ->
         namedBlock "opaque" ds
       Unfolding _ xs ->
-        "unfolding" <+> braces (fsep (punctuate ";" (fmap render xs)))
+        hlKeyword29 "unfolding" <+> braces (fsep (punctuate ";" (fmap render xs)))
     where
 
       namedBlock s ds =
         fsep
-          [ text s,
+          [ hlKeyword29 (text s),
             vcat $ fmap render ds
           ]
 
 pHasEta0 :: HasEta0 -> Inlines
 pHasEta0 = \case
-  YesEta -> "eta-equality"
-  NoEta () -> "no-eta-equality"
+  YesEta -> hlKeyword29 "eta-equality"
+  NoEta () -> hlKeyword29 "no-eta-equality"
 
 instance Render RecordDirective where
   render = pRecordDirective
@@ -641,13 +641,13 @@ pRecordDirective ::
   Inlines
 pRecordDirective = \case
   Induction ind -> render ind
-  Constructor n inst -> hsep [pInst, "constructor", render n]
+  Constructor n inst -> hsep [pInst, hlKeyword29 "constructor", render n]
     where
       pInst = case inst of
-        InstanceDef {} -> "instance"
+        InstanceDef {} -> hlKeyword29 "instance"
         NotInstanceDef {} -> mempty
   Eta eta -> pHasEta0 (rangedThing eta)
-  PatternOrCopattern {} -> "pattern"
+  PatternOrCopattern {} -> hlKeyword29 "pattern"
 
 pRecord ::
   Erased ->
@@ -661,7 +661,7 @@ pRecord erased x directives tel me ds =
   vcat
     [ sep
         [ hsep
-            [ "record",
+            [ hlKeyword29 "record",
               renderErased erased (render x),
               fsep (map render tel)
             ],
@@ -678,75 +678,75 @@ pRecord erased x directives tel me ds =
       hsep
         [ ":",
           render e,
-          "where"
+          hlKeyword29 "where"
         ]
     pType Nothing =
-      "where"
+      hlKeyword29 "where"
 
 instance Render OpenShortHand where
 #if MIN_VERSION_Agda(2,9,0)
-  render (DoOpen _) = "open"
+  render (DoOpen _) = hlKeyword29 "open"
 #else
-  render DoOpen = "open"
+  render DoOpen = hlKeyword29 "open"
 #endif
   render DontOpen = mempty
 
 instance Render Pragma where
 #if MIN_VERSION_Agda(2,9,0)
-  render (EtaEqualityPragma _) = "ETA_EQUALITY"
+  render (EtaEqualityPragma _) = hlKeyword29 "ETA_EQUALITY"
 #endif
-  render (OptionsPragma _ opts) = fsep $ fmap text $ "OPTIONS" : opts
-  render (BuiltinPragma _ b x) = hsep ["BUILTIN", text (rangedThing b), render x]
+  render (OptionsPragma _ opts) = fsep $ hlKeyword29 "OPTIONS" : fmap (hlPragma29 . text) opts
+  render (BuiltinPragma _ b x) = hsep [hlKeyword29 "BUILTIN", hlPragma29 (text (rangedThing b)), render x]
   render (RewritePragma _ _ xs) =
-    hsep ["REWRITE", hsep $ fmap render xs]
+    hsep [hlKeyword29 "REWRITE", hsep $ fmap render xs]
 #if MIN_VERSION_Agda(2,8,0)
   render (CompilePragma _ b x e) =
-    hsep [ "COMPILE", text (T.unpack (rangedThing b)), render x, textNonEmpty e ]
+    hsep [ hlKeyword29 "COMPILE", text (T.unpack (rangedThing b)), render x, textNonEmpty e ]
   render (ForeignPragma _ b s) =
-    vcat $ hsep [ "FOREIGN", text (T.unpack (rangedThing b)) ] : map text (lines s)
+    vcat $ hsep [ hlKeyword29 "FOREIGN", text (T.unpack (rangedThing b)) ] : map text (lines s)
 #else
   render (CompilePragma _ b x e) =
-    hsep ["COMPILE", text (rangedThing b), render x, text e]
+    hsep [hlKeyword29 "COMPILE", text (rangedThing b), render x, text e]
   render (ForeignPragma _ b s) =
     vcat $ text ("FOREIGN " ++ rangedThing b) : fmap text (lines s)
 #endif
   render (StaticPragma _ i) =
-    hsep ["STATIC", render i]
+    hsep [hlKeyword29 "STATIC", render i]
   render (InjectivePragma _ i) =
-    hsep ["INJECTIVE", render i]
+    hsep [hlKeyword29 "INJECTIVE", render i]
   render (InlinePragma _ True i) =
-    hsep ["INLINE", render i]
+    hsep [hlKeyword29 "INLINE", render i]
   render (InlinePragma _ False i) =
-    hsep ["NOINLINE", render i]
+    hsep [hlKeyword29 "NOINLINE", render i]
   render (ImpossiblePragma _ strs) =
-    hsep $ "IMPOSSIBLE" : fmap text strs
+    hsep $ hlKeyword29 "IMPOSSIBLE" : fmap text strs
   render (EtaPragma _ x) =
-    hsep ["ETA", render x]
+    hsep [hlKeyword29 "ETA", render x]
   render (TerminationCheckPragma _ tc) =
     case tc of
       TerminationCheck -> __IMPOSSIBLE__
-      NoTerminationCheck -> "NO_TERMINATION_CHECK"
-      NonTerminating -> "NON_TERMINATING"
-      Terminating -> "TERMINATING"
-      TerminationMeasure _ x -> hsep ["MEASURE", render x]
-  render (NoCoverageCheckPragma _) = "NON_COVERING"
+      NoTerminationCheck -> hlKeyword29 "NO_TERMINATION_CHECK"
+      NonTerminating -> hlKeyword29 "NON_TERMINATING"
+      Terminating -> hlKeyword29 "TERMINATING"
+      TerminationMeasure _ x -> hsep [hlKeyword29 "MEASURE", render x]
+  render (NoCoverageCheckPragma _) = hlKeyword29 "NON_COVERING"
 #if MIN_VERSION_Agda(2,8,0)
-  render (WarningOnUsage _ nm str) = hsep ["WARNING_ON_USAGE", render nm, text $ show str]
-  render (WarningOnImport _ str) = hsep ["WARNING_ON_IMPORT", text $ show str]
+  render (WarningOnUsage _ nm str) = hsep [hlKeyword29 "WARNING_ON_USAGE", render nm, hlPragma29 $ text $ show str]
+  render (WarningOnImport _ str) = hsep [hlKeyword29 "WARNING_ON_IMPORT", hlPragma29 $ text $ show str]
 #else
-  render (WarningOnUsage _ nm str) = hsep ["WARNING_ON_USAGE", render nm, text (T.unpack str)]
-  render (WarningOnImport _ str) = hsep ["WARNING_ON_IMPORT", text (T.unpack str)]
+  render (WarningOnUsage _ nm str) = hsep [hlKeyword29 "WARNING_ON_USAGE", render nm, text (T.unpack str)]
+  render (WarningOnImport _ str) = hsep [hlKeyword29 "WARNING_ON_IMPORT", text (T.unpack str)]
 #endif
-  render (CatchallPragma _) = "CATCHALL"
-  render (DisplayPragma _ lhs rhs) = "DISPLAY" <+> fsep [render lhs <+> "=", render rhs]
-  render (NoPositivityCheckPragma _) = "NO_POSITIVITY_CHECK"
+  render (CatchallPragma _) = hlKeyword29 "CATCHALL"
+  render (DisplayPragma _ lhs rhs) = hlKeyword29 "DISPLAY" <+> fsep [render lhs <+> "=", render rhs]
+  render (NoPositivityCheckPragma _) = hlKeyword29 "NO_POSITIVITY_CHECK"
   render (PolarityPragma _ q occs) =
-    hsep ("POLARITY" : render q : fmap render occs)
-  render (NoUniverseCheckPragma _) = "NO_UNIVERSE_CHECK"
+    hsep (hlKeyword29 "POLARITY" : render q : fmap render occs)
+  render (NoUniverseCheckPragma _) = hlKeyword29 "NO_UNIVERSE_CHECK"
   render (NotProjectionLikePragma _ q) =
-    hsep ["NOT_PROJECTION_LIKE", render q]
+    hsep [hlKeyword29 "NOT_PROJECTION_LIKE", render q]
   render (InjectiveForInferencePragma _ i) =
-    hsep ["INJECTIVE_FOR_INFERENCE", render i]
+    hsep [hlKeyword29 "INJECTIVE_FOR_INFERENCE", render i]
   render (OverlapPragma _ x m) = hsep [render m, render x]
 
 instance Render Fixity where
@@ -769,7 +769,7 @@ instance Render NotationPart where
 instance Render Fixity' where
   render (Fixity' fix nota _)
     | nota == noNotation = render fix
-    | otherwise = "syntax" <+> mconcat (map render nota)
+    | otherwise = hlKeyword29 "syntax" <+> mconcat (map render nota)
 
 -- | Arg
 instance (Render a) => Render (Arg a) where
@@ -809,12 +809,12 @@ instance Render Pattern where
 #endif
     AbsurdP _ -> "()"
     LitP _ l -> render l
-    QuoteP _ -> "quote"
+    QuoteP _ -> hlKeyword29 "quote"
 #if MIN_VERSION_Agda(2,8,0)
-    RecP _ _ fs     -> sep [ "record", bracesAndSemicolons (map render fs) ]
+    RecP _ _ fs     -> sep [ hlKeyword29 "record", bracesAndSemicolons (map render fs) ]
     EqualP _ es     -> sep $ for (toList es) (\ (e1, e2) -> parens $ sep [render e1, "=", render e2])
 #else
-    RecP _ fs -> sep ["record", bracesAndSemicolons (fmap render fs)]
+    RecP _ fs -> sep [hlKeyword29 "record", bracesAndSemicolons (fmap render fs)]
     EqualP _ es -> sep $ [parens (sep [render e1, "=", render e2]) | (e1, e2) <- es]
 #endif
     EllipsisP _ mp -> "..."
