@@ -2,7 +2,7 @@
 -- trees in "Test.Render.Cases": the plain text of ALS's 'render' must be
 -- Agda's 'prettyShow' of the same tree, up to whitespace, and it must carry
 -- the highlighting labels that Agda's printer puts on the same text.
-module Test.Render.Trees (tests, labels) where
+module Test.Render.Trees (tests, labels, Labelled, inlines) where
 
 import Test.Tasty
 import Agda.Interaction.Highlighting.Common (toAtoms)
