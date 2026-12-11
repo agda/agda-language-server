@@ -76,6 +76,7 @@ dependencies:
   - text
   - process
   - prettyprinter
+  - unordered-containers
 
 default-extensions:
 - LambdaCase

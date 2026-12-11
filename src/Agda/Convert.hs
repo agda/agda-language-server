@@ -363,14 +363,14 @@ lispifyGoalSpecificDisplayInfo ii kind = localTCState $
                 then []
                 else
                   Header "Boundary"
-                    : fmap (\boundary -> Unlabeled (render (fixKinds scope boundary)) (Just $ show $ pretty boundary) Nothing) boundaries
+                    : fmap (\boundary -> Unlabeled (render (fixKinds scope mempty boundary)) (Just $ show $ pretty boundary) Nothing) boundaries
         contextSect <- reverse . concat <$> mapM (renderResponseContext ii) resCtxs
         let constraintSect =
               if null constraints
                 then []
                 else
                   Header "Constraints"
-                    : fmap (\constraint -> Unlabeled (render (fixKinds scope constraint)) (Just $ show $ pretty constraint) Nothing) constraints
+                    : fmap (\constraint -> Unlabeled (render (fixKinds scope mempty constraint)) (Just $ show $ pretty constraint) Nothing) constraints
 
         return $
           IR.DisplayInfoGeneric "Goal type etc" $

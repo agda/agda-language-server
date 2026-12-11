@@ -26,7 +26,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Data.Word (Word32)
 import GHC.Exts (IsList (toList))
-import Render.NameKinds (FixKinds (..))
+import Render.NameKinds (FixKinds (..), Heads, printedKinds)
 import Render.RichText
 
 --------------------------------------------------------------------------------
@@ -55,18 +55,20 @@ renderP :: (Applicative m, Doc.Pretty a) => a -> m Inlines
 renderP = pure . text . Doc.render . Doc.pretty
 
 -- | like 'prettyA', with the names' real kinds ('fixKinds')
-renderA :: (Render c, FixKinds c, A.ToConcrete a, A.ConOfAbs a ~ c) => a -> A.TCM Inlines
+renderA :: (Render c, FixKinds c, Heads a, A.ToConcrete a, A.ConOfAbs a ~ c) => a -> A.TCM Inlines
 renderA x = do
+  kinds <- printedKinds x
   c <- A.abstractToConcrete_ x
   scope <- getScope
-  pure (render (fixKinds scope c))
+  pure (render (fixKinds scope kinds c))
 
 -- | like 'prettyATop', with the names' real kinds ('fixKinds')
-renderATop :: (Render c, FixKinds c, A.ToConcrete a, A.ConOfAbs a ~ c) => a -> A.TCM Inlines
+renderATop :: (Render c, FixKinds c, Heads a, A.ToConcrete a, A.ConOfAbs a ~ c) => a -> A.TCM Inlines
 renderATop x = do
+  kinds <- printedKinds x
   c <- A.abstractToConcreteCtx TopCtx x
   scope <- getScope
-  pure (render (fixKinds scope c))
+  pure (render (fixKinds scope kinds c))
 
 --------------------------------------------------------------------------------
 
