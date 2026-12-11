@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## v12 - 2026-12-11
+
+### Added
+- #86: Send Agda 2.9's highlighting for imported files, with the file it belongs to.
+- #96: Send Agda's highlighting labels on names, literals and keywords in rendered expressions.
+
+### Changed
+- #84: Remove `ResponseMimer`, which no Agda version sends.
+
+### Fixed
+- #85: Apply command-line options that change after startup, from the next command on.
+- #97, #98: Give names in rendered expressions their real kinds on Agda 2.7, 2.8 and 2.9, as agda/agda#9012 does.
+- #88, #89, #91, #92, #93, #94: Render expressions, constraints, binders, modalities, ranges and pragmas as Agda prints them, on every supported Agda version.
+- #83: Let parallel tests copy the same fixture on Windows without a lock conflict.
+- #87: Make the macOS library audit independent of Homebrew, and retry the WASM index update.
+
 ## v11 - 2026-11-20
 
 ### Added
