@@ -45,6 +45,17 @@ tests alsPath =
                   ("∷", ["coinductiveconstructor", "operator"])
                 ]
               ],
+      testCase "names not in scope label with their real kinds" $ do
+        responses <- load alsPath "als-test-name-kinds-out-of-scope" "OutOfScope.agda"
+        fmap nameRuns (allGoals responses)
+          @?= [ [ ("Hidden.D", ["datatype"]),
+                  ("Hidden.R", ["record"]),
+                  ("Hidden.P", ["postulate"]),
+                  ("Hidden.S", ["record"]),
+                  ("g", ["postulate"])
+                ],
+                [("Q", ["postulate"]), ("Hidden.cons", ["coinductiveconstructor"])]
+              ],
       testCase "boundaries label names with their real kinds" $ do
         responses <- goalType alsPath "als-test-name-kinds-boundary" "Boundary.agda"
         fmap nameRuns (section "Boundary" responses)
