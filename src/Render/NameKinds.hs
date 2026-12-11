@@ -8,7 +8,7 @@
 -- printed in, the way source highlighting gives them.
 module Render.NameKinds (FixKinds (..)) where
 
-import Agda.Interaction.Base (OutputConstraint_boot (..))
+import Agda.Interaction.Base (OutputConstraint_boot (..), OutputForm_boot (..))
 import Agda.Interaction.Highlighting.Precise (kindOfNameToNameKind)
 #if MIN_VERSION_Agda(2,9,0)
 import Agda.Syntax.Abstract.Name (AbstractName (..))
@@ -21,6 +21,7 @@ import Agda.Syntax.Scope.Base (ScopeInfo, scopeLookup')
 #if !MIN_VERSION_Agda(2,9,0)
 import Agda.Syntax.Scope.Base (AbstractName (..))
 #endif
+import Agda.TypeChecking.Monad.Base (IPFace' (..))
 
 -- | Things that hold concrete expressions whose names may carry Agda's
 -- guessed kinds
@@ -57,6 +58,15 @@ instance FixKinds (OutputConstraint_boot tcErr C.Expr C.Expr) where
     CheckLock b1 b2 -> CheckLock (f b1) (f b2)
     DataSort x b -> DataSort x (f b)
     UsableAtMod m b -> UsableAtMod m (f b)
+    where
+      f = fixKinds scope
+
+instance FixKinds (OutputForm_boot tcErr C.Expr C.Expr) where
+  fixKinds scope (OutputForm r pids blocker c) = OutputForm r pids blocker (fixKinds scope c)
+
+instance FixKinds (IPFace' C.Expr) where
+  fixKinds scope (IPFace' eqns rhs) =
+    IPFace' [(f x, f y) | (x, y) <- eqns] (f rhs)
     where
       f = fixKinds scope
 

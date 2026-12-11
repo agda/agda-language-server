@@ -57,6 +57,7 @@ import qualified Data.List as List
 import qualified Data.Map as Map
 import Data.String (IsString)
 import Render (Block (..), Inlines, Render (..), renderATop)
+import Render.NameKinds (FixKinds (..))
 import qualified Render
 
 import Agda.Syntax.Common.Pretty hiding (render)
@@ -354,19 +355,22 @@ lispifyGoalSpecificDisplayInfo ii kind = localTCState $
 #endif
             raw <- show <$> TCP.prettyTCM expr
             return [Labeled rendered (Just raw) Nothing "Elaborates to" "special"]
+        -- Agda converts these to concrete syntax itself, with its guessed
+        -- name kinds: give the names their real kinds in the goal's scope
+        scope <- getScope
         let boundarySect =
               if null boundaries
                 then []
                 else
                   Header "Boundary"
-                    : fmap (\boundary -> Unlabeled (render boundary) (Just $ show $ pretty boundary) Nothing) boundaries
+                    : fmap (\boundary -> Unlabeled (render (fixKinds scope boundary)) (Just $ show $ pretty boundary) Nothing) boundaries
         contextSect <- reverse . concat <$> mapM (renderResponseContext ii) resCtxs
         let constraintSect =
               if null constraints
                 then []
                 else
                   Header "Constraints"
-                    : fmap (\constraint -> Unlabeled (render constraint) (Just $ show $ pretty constraint) Nothing) constraints
+                    : fmap (\constraint -> Unlabeled (render (fixKinds scope constraint)) (Just $ show $ pretty constraint) Nothing) constraints
 
         return $
           IR.DisplayInfoGeneric "Goal type etc" $
