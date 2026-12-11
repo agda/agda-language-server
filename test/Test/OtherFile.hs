@@ -3,7 +3,7 @@
 
 -- | Tests of highlighting that Agda sends for another file than the one it
 -- loads (#73). Agda sends it from 2.9 on.
-module Test.OtherFile (tests) where
+module Test.OtherFile (tests, runSessionWithOptionsIn, initializationOptions) where
 
 import qualified Data.Aeson as JSON
 import qualified Data.Aeson.KeyMap as KeyMap
