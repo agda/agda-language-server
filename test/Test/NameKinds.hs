@@ -13,6 +13,7 @@ import Data.Char (isSpace)
 import Data.Foldable (toList)
 import Data.List (groupBy)
 import Data.Function (on)
+import qualified Data.Text as Text
 import System.FilePath ((</>))
 import Test.Hover (copyTree)
 import Test.LSP (runIOTCM, withTempDir)
@@ -43,6 +44,23 @@ tests alsPath =
                   ("d0", ["inductiveconstructor"]),
                   ("∷", ["coinductiveconstructor", "operator"])
                 ]
+              ],
+      testCase "boundaries label names with their real kinds" $ do
+        responses <- goalType alsPath "als-test-name-kinds-boundary" "Boundary.agda"
+        fmap nameRuns (section "Boundary" responses)
+          @?= [ [("i0", ["inductiveconstructor"]), ("R", ["record"])],
+                [("i1", ["inductiveconstructor"]), ("R", ["record"])]
+              ],
+      testCase "goal constraints label names with their real kinds" $ do
+        responses <- goalType alsPath "als-test-name-kinds-constraints" "GoalConstraints.agda"
+        concatMap nameRuns (section "Constraints" responses)
+          @?= [ ("D", ["datatype"]),
+                ("cong", ["postulate"]),
+                ("Nat", ["datatype"]),
+                ("apply", ["function"]),
+                ("Nat", ["datatype"]),
+                ("refl", ["postulate"]),
+                ("Nat", ["datatype"])
               ]
     ]
 
@@ -54,6 +72,42 @@ load alsPath name fixture = withTempDir name $ \dir -> do
   let file = dir </> fixture
       cmd = "IOTCM " ++ show file ++ " NonInteractive Direct( Cmd_load " ++ show file ++ " [] )"
   runSessionWithOptionsIn alsPath dir (initializationOptions []) (runIOTCM cmd)
+
+-- | Loads the fixture of that name, from test/data/NameKinds, in a fresh
+-- session, and asks for the type and context of its first goal. Returns the
+-- responses to that request.
+goalType :: FilePath -> String -> FilePath -> IO [JSON.Value]
+goalType alsPath name fixture = withTempDir name $ \dir -> do
+  copyTree ("test" </> "data" </> "NameKinds") dir
+  let file = dir </> fixture
+      cmd c = "IOTCM " ++ show file ++ " NonInteractive Direct( " ++ c ++ " )"
+  runSessionWithOptionsIn alsPath dir (initializationOptions []) $ do
+    _ <- runIOTCM (cmd ("Cmd_load " ++ show file ++ " []"))
+    runIOTCM (cmd "Cmd_goal_type_context Normalised 0 noRange \"\"")
+
+-- | The text of each block under the header of that name in the goal-type
+-- view, up to the next header. Under "Boundary", only the faces: the
+-- context follows them with no header of its own.
+section :: String -> [JSON.Value] -> [Labelled]
+section header responses =
+  [ labelled text
+  | JSON.Object response <- responses,
+    KeyMap.lookup "tag" response == Just "ResponseDisplayInfo",
+    Just (JSON.Object info) <- [KeyMap.lookup "contents" response],
+    KeyMap.lookup "tag" info == Just "DisplayInfoGeneric",
+    Just (JSON.Array contents) <- [KeyMap.lookup "contents" info],
+    [_, JSON.Array blocks] <- [toList contents],
+    JSON.Object block <- takeWhile (not . isHeader) (drop 1 (dropWhile (not . isHeaderOf header) (toList blocks))),
+    KeyMap.lookup "tag" block == Just "Unlabeled",
+    Just (JSON.Array fields) <- [KeyMap.lookup "contents" block],
+    (text : JSON.String raw : _) <- [toList fields],
+    header /= "Boundary" || "⊢" `Text.isInfixOf` raw
+  ]
+  where
+    isHeader (JSON.Object o) = KeyMap.lookup "tag" o == Just "Header"
+    isHeader _ = False
+    isHeaderOf h (JSON.Object o) = isHeader (JSON.Object o) && KeyMap.lookup "contents" o == Just (JSON.String (Text.pack h))
+    isHeaderOf _ _ = False
 
 -- | The text of each goal of the all-goals view
 allGoals :: [JSON.Value] -> [Labelled]
