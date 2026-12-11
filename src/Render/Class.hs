@@ -15,6 +15,7 @@ where
 import Agda.Syntax.Fixity (Precedence (TopCtx))
 import qualified Agda.Syntax.Translation.AbstractToConcrete as A
 import qualified Agda.TypeChecking.Monad.Base as A
+import Agda.TypeChecking.Monad.State (getScope)
 import Agda.Utils.List1 (List1)
 import Agda.Utils.List2 (List2)
 import           Agda.Syntax.Common.Pretty (Doc)
@@ -25,6 +26,7 @@ import Data.Text (Text)
 import qualified Data.Text as Text
 import Data.Word (Word32)
 import GHC.Exts (IsList (toList))
+import Render.NameKinds (FixKinds (..))
 import Render.RichText
 
 --------------------------------------------------------------------------------
@@ -52,13 +54,19 @@ renderM = pure . render
 renderP :: (Applicative m, Doc.Pretty a) => a -> m Inlines
 renderP = pure . text . Doc.render . Doc.pretty
 
--- | like 'prettyA'
-renderA :: (Render c, A.ToConcrete a, A.ConOfAbs a ~ c) => a -> A.TCM Inlines
-renderA x = render <$> A.abstractToConcrete_ x
+-- | like 'prettyA', with the names' real kinds ('fixKinds')
+renderA :: (Render c, FixKinds c, A.ToConcrete a, A.ConOfAbs a ~ c) => a -> A.TCM Inlines
+renderA x = do
+  c <- A.abstractToConcrete_ x
+  scope <- getScope
+  pure (render (fixKinds scope c))
 
--- | like 'prettyATop'
-renderATop :: (Render c, A.ToConcrete a, A.ConOfAbs a ~ c) => a -> A.TCM Inlines
-renderATop x = render <$> A.abstractToConcreteCtx TopCtx x
+-- | like 'prettyATop', with the names' real kinds ('fixKinds')
+renderATop :: (Render c, FixKinds c, A.ToConcrete a, A.ConOfAbs a ~ c) => a -> A.TCM Inlines
+renderATop x = do
+  c <- A.abstractToConcreteCtx TopCtx x
+  scope <- getScope
+  pure (render (fixKinds scope c))
 
 --------------------------------------------------------------------------------
 
