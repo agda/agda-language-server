@@ -29,7 +29,8 @@ data Response
     ResponseHighlightingInfoDirect HighlightingInfos (Maybe FilePath)
   | ResponseHighlightingInfoIndirect FilePath (Maybe FilePath)
   | ResponseDisplayInfo DisplayInfo
-  | ResponseStatus Bool Bool
+  | -- checked, implicit arguments shown, irrelevant arguments shown
+    ResponseStatus Bool Bool Bool
   | ResponseClearHighlightingTokenBased
   | ResponseClearHighlightingNotOnlyTokenBased
   | ResponseRunningInfo Int String

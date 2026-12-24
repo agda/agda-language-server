@@ -104,7 +104,8 @@ fromResponse (Resp_RunningInfo n s) = return $ IR.ResponseRunningInfo n (Text.un
 #else
 fromResponse (Resp_RunningInfo n s) = return $ IR.ResponseRunningInfo n s
 #endif
-fromResponse (Resp_Status s) = return $ IR.ResponseStatus (sChecked s) (sShowImplicitArguments s)
+fromResponse (Resp_Status s) =
+  return $ IR.ResponseStatus (sChecked s) (sShowImplicitArguments s) (sShowIrrelevantArguments s)
 fromResponse (Resp_JumpToError f p) = return $ IR.ResponseJumpToError f (fromIntegral p)
 fromResponse (Resp_InteractionPoints is) =
   return $ IR.ResponseInteractionPoints (fmap interactionId is)
