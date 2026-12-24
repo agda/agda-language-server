@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## Unreleased
+
+### Added
+- banacorn/agda-mode-vscode#479: Send whether irrelevant arguments are shown, as the third flag of `ResponseStatus`.
+
 ## v12 - 2026-12-11
 
 ### Added
