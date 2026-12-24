@@ -11,6 +11,7 @@ import qualified Test.Render as Render
 import qualified Test.ResponseController as ResponseController
 import qualified Test.Smoke as Smoke
 import qualified Test.SrcLoc as SrcLoc
+import qualified Test.Status as Status
 import qualified Test.Version as Version
 #if defined(wasm32_HOST_ARCH)
 import qualified Test.WASM as WASM
@@ -47,6 +48,7 @@ tests = askOption $ \(AlsPathOption alsPath) ->
       Config.tests alsPath,
       OtherFile.tests alsPath,
       NameKinds.tests alsPath,
+      Status.tests alsPath,
       Smoke.tests alsPath
 #if defined(wasm32_HOST_ARCH)
     , WASM.tests alsPath
