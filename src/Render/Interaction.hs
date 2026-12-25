@@ -8,6 +8,7 @@ import Agda.Interaction.Output (OutputConstraint, OutputForm)
 import Agda.Syntax.Internal (Blocker (..))
 import Agda.TypeChecking.Errors (Verbalize (..))
 import Agda.TypeChecking.Monad
+import Agda.TypeChecking.Pretty (prettyTCM)
 import qualified Agda.Utils.Null as Null
 import qualified Data.IntMap as IntMap
 import qualified Data.Map as Map
@@ -24,34 +25,46 @@ import Render.TypeChecking ()
 
 -- | OutputForm
 instance (Render a, Render b) => Render (OutputForm a b) where
-  render (OutputForm r pids unblock c) =
-    fsep
-      [render c, prange r, parensNonEmpty (sep [blockedOn unblock, prPids pids])]
-    where
-      parensNonEmpty :: Inlines -> Inlines
-      parensNonEmpty d
-        | Null.null d = mempty
-        | otherwise = parens d
-      prPids [] = mempty
-      prPids [pid] = "belongs to problem" <+> render pid
-      prPids pids' =
-        "belongs to problems"
-          <+> fsep
-            (punctuate "," $ fmap render pids')
+  render form@(OutputForm _ _ unblock _) = renderOutputFormWith (render unblock) form
 
-      comma
-        | null pids = mempty
-        | otherwise = ","
+-- | Like the 'Render' instance, but names the metas that block the constraint
+-- as Agda does, which only 'TCM' can look up
+renderOutputForm :: (Render a, Render b) => OutputForm a b -> TCM Inlines
+renderOutputForm form@(OutputForm _ _ unblock _) = do
+  doc <- prettyTCM unblock
+  -- 'show' breaks a long blocker into lines: put it back on one line
+  pure $ renderOutputFormWith (text (unwords (words (show doc)))) form
 
-      blockedOn (UnblockOnAll bs) | Set.null bs = mempty
-      blockedOn (UnblockOnAny bs) | Set.null bs = "stuck" <> comma
-      blockedOn u = "blocked on" <+> (render u <> comma)
+-- | Renders an 'OutputForm', given its rendered blocker
+renderOutputFormWith :: (Render a, Render b) => Inlines -> OutputForm a b -> Inlines
+renderOutputFormWith blocker (OutputForm r pids unblock c) =
+  fsep
+    [render c, prange r, parensNonEmpty (sep [blockedOn unblock, prPids pids])]
+  where
+    parensNonEmpty :: Inlines -> Inlines
+    parensNonEmpty d
+      | Null.null d = mempty
+      | otherwise = parens d
+    prPids [] = mempty
+    prPids [pid] = "belongs to problem" <+> render pid
+    prPids pids' =
+      "belongs to problems"
+        <+> fsep
+          (punctuate "," $ fmap render pids')
 
-      prange rr
-        | null s = mempty
-        | otherwise = text $ " [ at " ++ s ++ " ]"
-        where
-          s = show $ render rr
+    comma
+      | null pids = mempty
+      | otherwise = ","
+
+    blockedOn (UnblockOnAll bs) | Set.null bs = mempty
+    blockedOn (UnblockOnAny bs) | Set.null bs = "stuck" <> comma
+    blockedOn _ = "blocked on" <+> (blocker <> comma)
+
+    prange rr
+      | null s = mempty
+      | otherwise = text $ " [ at " ++ s ++ " ]"
+      where
+        s = show $ render rr
 
 -- | OutputConstraint
 instance (Render a, Render b) => Render (OutputConstraint a b) where
