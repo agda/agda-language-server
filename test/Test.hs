@@ -3,6 +3,7 @@
 import Data.Proxy (Proxy (..))
 import Data.Typeable (Typeable)
 import qualified Test.Config as Config
+import qualified Test.Highlighting as Highlighting
 import qualified Test.Hover as Hover
 import qualified Test.LSP as LSP
 import qualified Test.NameKinds as NameKinds
@@ -46,6 +47,7 @@ tests = askOption $ \(AlsPathOption alsPath) ->
       LSP.tests alsPath,
       Hover.tests alsPath,
       Config.tests alsPath,
+      Highlighting.tests alsPath,
       OtherFile.tests alsPath,
       NameKinds.tests alsPath,
       Status.tests alsPath,
