@@ -1190,7 +1190,7 @@ jobs:
   publish-dev:
     name: Publish Dev Release
     needs: [check-cabal-drift, build-and-test, verify-native-artifact, build-wasm]
-    if: always() && !cancelled() && !contains(needs.*.result, 'failure') && github.ref == 'refs/heads/master' && github.event_name == 'push'
+    if: success() && github.ref == 'refs/heads/master' && github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -1204,6 +1204,26 @@ jobs:
       with:
         pattern: als-dev-*
         path: artifacts
+
+    # Confirm the full 14-artifact build matrix (4 OS x 3 Agda native + 2 WASM)
+    # is present before deleting the existing dev release, matching
+    # publish-release's completeness check below.
+    - name: 🔍 Confirm all expected build artifacts are present
+      run: |
+        EXPECTED=(
+          als-dev-Agda-2.9.0-ubuntu   als-dev-Agda-2.9.0-macos-arm64   als-dev-Agda-2.9.0-macos-x64   als-dev-Agda-2.9.0-windows
+          als-dev-Agda-2.8.0-ubuntu   als-dev-Agda-2.8.0-macos-arm64   als-dev-Agda-2.8.0-macos-x64   als-dev-Agda-2.8.0-windows
+          als-dev-Agda-2.7.0.1-ubuntu als-dev-Agda-2.7.0.1-macos-arm64 als-dev-Agda-2.7.0.1-macos-x64 als-dev-Agda-2.7.0.1-windows
+          als-dev-Agda-2.8.0-wasm als-dev-Agda-2.7.0.1-wasm
+        )
+        EXPECTED_SORTED=$(printf '%s\n' "${EXPECTED[@]}" | sort)
+        ACTUAL_SORTED=$(find artifacts -mindepth 1 -maxdepth 1 -type d -name 'als-dev-*' -printf '%f\n' | sort)
+        if [[ "$EXPECTED_SORTED" != "$ACTUAL_SORTED" ]]; then
+          echo "::error::downloaded artifact set doesn't match the expected 14-artifact build matrix"
+          diff <(echo "$EXPECTED_SORTED") <(echo "$ACTUAL_SORTED") || true
+          exit 1
+        fi
+        echo "All ${#EXPECTED[@]} expected build artifacts present."
 
     - name: 🚢 Create/Update Dev Release
       env:
@@ -1248,7 +1268,7 @@ jobs:
     name: Publish Release
     needs: [check-cabal-drift, build-and-test, verify-native-artifact, build-wasm]
     if: >
-      always() && !cancelled() && !contains(needs.*.result, 'failure') &&
+      success() &&
       github.ref == 'refs/heads/master' && github.event_name == 'push' &&
       github.repository == 'agda/agda-language-server'
     runs-on: ubuntu-24.04
