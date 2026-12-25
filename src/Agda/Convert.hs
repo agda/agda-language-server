@@ -57,7 +57,7 @@ import qualified Data.Map as Map
 import Data.String (IsString)
 import qualified Data.Text.Lazy as TL
 import qualified Data.Text.Lazy.Encoding as TL
-import Render (Block (..), Inlines, Render (..), renderATop)
+import Render (Block (..), Inlines, Render (..), renderATop, renderOutputForm)
 import Render.NameKinds (FixKinds (..))
 import qualified Render
 
@@ -363,12 +363,14 @@ lispifyGoalSpecificDisplayInfo ii kind = localTCState $
                   Header "Boundary"
                     : fmap (\boundary -> Unlabeled (render (fixKinds scope mempty boundary)) (Just $ show $ pretty boundary) Nothing) boundaries
         contextSect <- reverse . concat <$> mapM (renderResponseContext ii) resCtxs
+        constraintBlocks <- forM constraints $ \constraint -> do
+          rendered <- renderOutputForm (fixKinds scope mempty constraint)
+          raw <- show <$> prettyTCM constraint
+          return $ Unlabeled rendered (Just raw) Nothing
         let constraintSect =
               if null constraints
                 then []
-                else
-                  Header "Constraints"
-                    : fmap (\constraint -> Unlabeled (render (fixKinds scope mempty constraint)) (Just $ show $ pretty constraint) Nothing) constraints
+                else Header "Constraints" : constraintBlocks
 
         return $
           IR.DisplayInfoGeneric "Goal type etc" $
