@@ -184,12 +184,8 @@ fromDisplayInfo = \case
     errors <- mapM prettyTCM filteredErrors
     return $ IR.DisplayInfoCompilationOk (fmap show warnings) (fmap show errors)
   Info_Constraints s -> do
-    -- constraints <- forM s $ \e -> do
-    --   rendered <- renderTCM e
-    --   let raw = show (pretty e)
-    --   return $ Unlabeled rendered (Just raw)
-    -- return $ IR.DisplayInfoGeneric "Constraints" constraints
-    return $ IR.DisplayInfoGeneric "Constraints" [Unlabeled (Render.text $ show $ vcat $ fmap pretty s) Nothing Nothing]
+    doc <- TCP.vcat $ fmap prettyTCM s
+    return $ IR.DisplayInfoGeneric "Constraints" [Unlabeled (Render.text $ show doc) Nothing Nothing]
   Info_AllGoalsWarnings (ims, hms) ws -> do
     -- visible metas (goals)
     goals <- mapM convertGoal ims
