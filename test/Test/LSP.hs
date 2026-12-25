@@ -1,7 +1,7 @@
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE OverloadedStrings #-}
 
-module Test.LSP (tests, withTempDir, runIOTCM) where
+module Test.LSP (tests, withTempDir, runIOTCM, sendIOTCM, collectResponses, displayInfos) where
 
 import Agda
 import qualified Agda.IR as IR
@@ -103,15 +103,23 @@ withTempDir name = bracket create removeDirectoryRecursive
       createDirectoryIfMissing True dir
       return dir
 
--- | Sends an IOTCM command over the custom method, then answers every
--- request the server sends back on that method (the server waits for
--- each one to be answered before ending the command), until
--- 'ResponseEnd'. Returns the params of those requests, 'ResponseEnd'
--- excluded.
+-- | Sends an IOTCM command, then collects its responses
 runIOTCM :: String -> Session [JSON.Value]
-runIOTCM cmd = do
+runIOTCM cmd = sendIOTCM cmd >> collectResponses
+
+-- | Sends an IOTCM command over the custom method, without waiting for its
+-- responses
+sendIOTCM :: String -> Session ()
+sendIOTCM cmd = do
   _ <- sendRequest agdaCustomMethod (JSON.toJSON (CmdReq cmd))
-  collect []
+  return ()
+
+-- | Answers every request the server sends on the custom method (the
+-- server waits for each one to be answered before ending the command),
+-- until 'ResponseEnd'. Returns the params of those requests,
+-- 'ResponseEnd' excluded.
+collectResponses :: Session [JSON.Value]
+collectResponses = collect []
   where
     collect :: [JSON.Value] -> Session [JSON.Value]
     collect acc = do
