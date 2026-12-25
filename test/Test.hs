@@ -2,6 +2,7 @@
 
 import Data.Proxy (Proxy (..))
 import Data.Typeable (Typeable)
+import qualified Test.Abort as Abort
 import qualified Test.Config as Config
 import qualified Test.Constraints as Constraints
 import qualified Test.Highlighting as Highlighting
@@ -53,6 +54,7 @@ tests = askOption $ \(AlsPathOption alsPath) ->
       NameKinds.tests alsPath,
       Constraints.tests alsPath,
       Status.tests alsPath,
+      Abort.tests alsPath,
       Smoke.tests alsPath
 #if defined(wasm32_HOST_ARCH)
     , WASM.tests alsPath
