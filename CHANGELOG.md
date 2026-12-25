@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - banacorn/agda-mode-vscode#479: Send whether irrelevant arguments are shown, as the third flag of `ResponseStatus`.
 
+### Fixed
+- Encode highlighting in temporary files as UTF-8 only once, so non-ASCII paths and error messages in it are no longer garbled.
+
 ## v12 - 2026-12-11
 
 ### Added
