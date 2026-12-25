@@ -52,10 +52,11 @@ import Agda.VersionCommit (versionWithCommitInfo)
 import Control.Monad
 import Control.Monad.State hiding (state)
 import qualified Data.Aeson as JSON
-import qualified Data.ByteString.Lazy.Char8 as BS8
 import qualified Data.List as List
 import qualified Data.Map as Map
 import Data.String (IsString)
+import qualified Data.Text.Lazy as TL
+import qualified Data.Text.Lazy.Encoding as TL
 import Render (Block (..), Inlines, Render (..), renderATop)
 import Render.NameKinds (FixKinds (..))
 import qualified Render
@@ -165,7 +166,7 @@ fromHighlightingInfo h remove method modFile target =
     info = IR.HighlightingInfos keepHighlighting infos
 
     indirect :: TCM FilePath
-    indirect = liftIO $ writeToTempFile (BS8.unpack (JSON.encode info))
+    indirect = liftIO $ writeToTempFile (TL.unpack (TL.decodeUtf8 (JSON.encode info)))
 
 fromDisplayInfo :: DisplayInfo -> TCM IR.DisplayInfo
 fromDisplayInfo = \case
