@@ -3,6 +3,7 @@
 import Data.Proxy (Proxy (..))
 import Data.Typeable (Typeable)
 import qualified Test.Config as Config
+import qualified Test.Constraints as Constraints
 import qualified Test.Highlighting as Highlighting
 import qualified Test.Hover as Hover
 import qualified Test.LSP as LSP
@@ -50,6 +51,7 @@ tests = askOption $ \(AlsPathOption alsPath) ->
       Highlighting.tests alsPath,
       OtherFile.tests alsPath,
       NameKinds.tests alsPath,
+      Constraints.tests alsPath,
       Status.tests alsPath,
       Smoke.tests alsPath
 #if defined(wasm32_HOST_ARCH)
