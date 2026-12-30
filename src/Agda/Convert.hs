@@ -171,18 +171,8 @@ fromHighlightingInfo h remove method modFile target =
 fromDisplayInfo :: DisplayInfo -> TCM IR.DisplayInfo
 fromDisplayInfo = \case
   Info_CompilationOk _ ws -> do
-    -- filter
-#if MIN_VERSION_Agda(2,8,0)
-    filteredWarnings <- filterTCWarnings (tcWarnings ws)
-    filteredErrors <- filterTCWarnings (nonFatalErrors ws)
-#else
-    let filteredWarnings = filterTCWarnings (tcWarnings ws)
-    let filteredErrors = filterTCWarnings (nonFatalErrors ws)
-#endif
-    -- serializes
-    warnings <- mapM prettyTCM filteredWarnings
-    errors <- mapM prettyTCM filteredErrors
-    return $ IR.DisplayInfoCompilationOk (fmap show warnings) (fmap show errors)
+    (warnings, errors) <- prettyWarningsAndErrors ws
+    return $ IR.DisplayInfoCompilationOk warnings errors
   Info_Constraints s -> do
     doc <- TCP.vcat $ fmap prettyTCM s
     return $ IR.DisplayInfoGeneric "Constraints" [Unlabeled (Render.text $ show doc) Nothing Nothing]
@@ -192,18 +182,7 @@ fromDisplayInfo = \case
     -- hidden (unsolved) metas
     metas <- mapM convertHiddenMeta hms
 
-    -- errors / warnings
-    -- filter
-#if MIN_VERSION_Agda(2,8,0)
-    filteredWarnings <- filterTCWarnings (tcWarnings ws)
-    filteredErrors <- filterTCWarnings (nonFatalErrors ws)
-#else
-    let filteredWarnings = filterTCWarnings (tcWarnings ws)
-    let filteredErrors = filterTCWarnings (nonFatalErrors ws)
-#endif
-    -- serializes
-    warnings <- mapM prettyTCM filteredWarnings
-    errors <- mapM prettyTCM filteredErrors
+    (warnings, errors) <- prettyWarningsAndErrors ws
 
     let isG = not (null goals && null metas)
     let isW = not $ null warnings
@@ -217,7 +196,7 @@ fromDisplayInfo = \case
                 " Done" <$ guard (not (isG || isW || isE))
               ]
 
-    return $ IR.DisplayInfoAllGoalsWarnings ("*All" ++ title ++ "*") goals metas (fmap show warnings) (fmap show errors)
+    return $ IR.DisplayInfoAllGoalsWarnings ("*All" ++ title ++ "*") goals metas warnings errors
     where
       convertHiddenMeta :: OutputConstraint A.Expr NamedMeta -> TCM Block
       convertHiddenMeta m = do
@@ -322,6 +301,17 @@ fromDisplayInfo = \case
   Info_Version ->
     return $ IR.DisplayInfoGeneric "Agda Version" [Unlabeled (Render.text $ "Agda version " ++ versionWithCommitInfo) Nothing Nothing]
   Info_GoalSpecific ii kind -> lispifyGoalSpecificDisplayInfo ii kind
+
+-- | The texts of the warnings and of the errors that do not stop a load,
+-- without those that Agda filters out
+prettyWarningsAndErrors :: WarningsAndNonFatalErrors -> TCM ([String], [String])
+prettyWarningsAndErrors ws = (,) <$> texts (tcWarnings ws) <*> texts (nonFatalErrors ws)
+  where
+#if MIN_VERSION_Agda(2,8,0)
+    texts = mapM (fmap show . prettyTCM) <=< filterTCWarnings
+#else
+    texts = mapM (fmap show . prettyTCM) . filterTCWarnings
+#endif
 
 lispifyGoalSpecificDisplayInfo :: InteractionId -> GoalDisplayInfo -> TCM IR.DisplayInfo
 lispifyGoalSpecificDisplayInfo ii kind = localTCState $
