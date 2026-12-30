@@ -3,7 +3,7 @@
 
 -- | Constraints that are blocked on a meta must name it as Agda does, not by
 -- its internal name, which carries the hash of its module.
-module Test.Constraints (tests) where
+module Test.Constraints (tests, genericBlocks, texts) where
 
 import qualified Data.Aeson as JSON
 import qualified Data.Aeson.KeyMap as KeyMap
