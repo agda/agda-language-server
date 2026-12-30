@@ -175,7 +175,7 @@ fromDisplayInfo = \case
     return $ IR.DisplayInfoCompilationOk warnings errors
   Info_Constraints s -> do
     doc <- TCP.vcat $ fmap prettyTCM s
-    return $ IR.DisplayInfoGeneric "Constraints" [Unlabeled (Render.text $ show doc) Nothing Nothing]
+    return $ plainDisplay "Constraints" (show doc)
   Info_AllGoalsWarnings (ims, hms) ws -> do
     -- visible metas (goals)
     goals <- mapM convertGoal ims
@@ -270,7 +270,7 @@ fromDisplayInfo = \case
             "Names",
             nest 2 $ align 10 typeDocs
           ]
-    return $ IR.DisplayInfoGeneric "Module contents" [Unlabeled (Render.text $ show doc) Nothing Nothing]
+    return $ plainDisplay "Module contents" (show doc)
   Info_SearchAbout hits names -> do
     hitDocs <- forM hits $ \(x, t) -> do
       doc <- prettyTCM t
@@ -279,15 +279,15 @@ fromDisplayInfo = \case
           "Definitions about"
             <+> text (List.intercalate ", " $ words names)
             $$ nest 2 (align 10 hitDocs)
-    return $ IR.DisplayInfoGeneric "Search About" [Unlabeled (Render.text $ show doc) Nothing Nothing]
+    return $ plainDisplay "Search About" (show doc)
   Info_WhyInScope why -> do
     doc <- explainWhyInScope why
-    return $ IR.DisplayInfoGeneric "Scope Info" [Unlabeled (Render.text $ show doc) Nothing Nothing]
+    return $ plainDisplay "Scope Info" (show doc)
   Info_Context ii ctx -> do
     doc <- localTCState (prettyResponseContexts ii False ctx)
-    return $ IR.DisplayInfoGeneric "Context" [Unlabeled (Render.text $ show doc) Nothing Nothing]
+    return $ plainDisplay "Context" (show doc)
   Info_Intro_NotFound ->
-    return $ IR.DisplayInfoGeneric "Intro" [Unlabeled (Render.text "No introduction forms found.") Nothing Nothing]
+    return $ plainDisplay "Intro" "No introduction forms found."
   Info_Intro_ConstructorUnknown ss -> do
     let doc =
           sep
@@ -297,10 +297,14 @@ fromDisplayInfo = \case
                   mkOr (x : xs) = text x : mkOr xs
                in nest 2 $ fsep $ punctuate comma (mkOr ss)
             ]
-    return $ IR.DisplayInfoGeneric "Intro" [Unlabeled (Render.text $ show doc) Nothing Nothing]
+    return $ plainDisplay "Intro" (show doc)
   Info_Version ->
-    return $ IR.DisplayInfoGeneric "Agda Version" [Unlabeled (Render.text $ "Agda version " ++ versionWithCommitInfo) Nothing Nothing]
+    return $ plainDisplay "Agda Version" ("Agda version " ++ versionWithCommitInfo)
   Info_GoalSpecific ii kind -> lispifyGoalSpecificDisplayInfo ii kind
+
+-- | A display of one plain text
+plainDisplay :: String -> String -> IR.DisplayInfo
+plainDisplay title s = IR.DisplayInfoGeneric title [Unlabeled (Render.text s) Nothing Nothing]
 
 -- | The texts of the warnings and of the errors that do not stop a load,
 -- without those that Agda filters out
@@ -319,10 +323,10 @@ lispifyGoalSpecificDisplayInfo ii kind = localTCState $
     case kind of
       Goal_HelperFunction helperType -> do
         doc <- inTopContext $ prettyATop helperType
-        return $ IR.DisplayInfoGeneric "Helper function" [Unlabeled (Render.text $ show doc ++ "\n") Nothing Nothing]
+        return $ plainDisplay "Helper function" (show doc ++ "\n")
       Goal_NormalForm cmode expr -> do
         doc <- showComputed cmode expr
-        return $ IR.DisplayInfoGeneric "Normal Form" [Unlabeled (Render.text $ show doc) Nothing Nothing]
+        return $ plainDisplay "Normal Form" (show doc)
       Goal_GoalType norm aux resCtxs boundaries constraints -> do
         goalSect <- do
           (rendered, raw) <- prettyTypeOfMeta norm ii
