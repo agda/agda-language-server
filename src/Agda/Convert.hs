@@ -409,13 +409,26 @@ prettyResponseContexts ii rev ctxs = do
   rows <- mapM (prettyResponseContext ii) ctxs
   return $ align 10 $ concat $ applyWhen rev reverse rows
 
+-- | The notes on a context entry, for a goal with the given modality
+contextNotes :: (IsString a) => Modality -> ResponseContextEntry -> [a]
+contextNotes modality (ResponseContextEntry _ _ (Arg ai _) _ nis) =
+  concat
+    [ ["not in scope" | isInScope nis == C.NotInScope],
+      -- Print erased if hypothesis is erased by goal is non-erased.
+      ["erased" | not $ getQuantity ai `moreQuantity` getQuantity modality],
+      -- Print irrelevant if hypothesis is strictly less relevant than goal.
+      ["irrelevant" | not $ getRelevance ai `moreRelevant` getRelevance modality],
+      -- Print instance if variable is considered by instance search
+      ["instance" | isInstance ai]
+    ]
+
 -- | Pretty-prints the context of the given meta-variable.
 prettyResponseContext ::
   -- | Context of this meta-variable.
   InteractionId ->
   ResponseContextEntry ->
   TCM [(String, Doc)]
-prettyResponseContext ii (ResponseContextEntry n x (Arg ai expr) letv nis) = withInteractionId ii $ do
+prettyResponseContext ii entry@(ResponseContextEntry n x (Arg ai expr) letv _) = withInteractionId ii $ do
   modality <- currentModality
   do
     let prettyCtxName :: String
@@ -431,17 +444,6 @@ prettyResponseContext ii (ResponseContextEntry n x (Arg ai expr) letv nis) = wit
           where
             c = prettyShow (getCohesion ai)
 
-        extras :: [Doc]
-        extras =
-          concat
-            [ ["not in scope" | isInScope nis == C.NotInScope],
-              -- Print erased if hypothesis is erased by goal is non-erased.
-              ["erased" | not $ getQuantity ai `moreQuantity` getQuantity modality],
-              -- Print irrelevant if hypothesis is strictly less relevant than goal.
-              ["irrelevant" | not $ getRelevance ai `moreRelevant` getRelevance modality],
-              -- Print instance if variable is considered by instance search
-              ["instance" | isInstance ai]
-            ]
     ty <- prettyATop expr
 
     letv' <- case letv of
@@ -451,29 +453,25 @@ prettyResponseContext ii (ResponseContextEntry n x (Arg ai expr) letv nis) = wit
         return [(prettyShow x, "=" <+> val')]
 
     return $
-      (attribute ++ prettyCtxName, ":" <+> ty <+> parenSep extras) : letv'
+      (attribute ++ prettyCtxName, ":" <+> ty <+> parenSep (contextNotes modality entry)) : letv'
   where
     parenSep :: [Doc] -> Doc
     parenSep docs
       | null docs = empty
       | otherwise = (" " <+>) $ parens $ fsep $ punctuate comma docs
 
--- | Render the context of the given meta-variable.
+-- | Render the context of the given meta-variable. The raw texts are the
+-- rows of 'prettyResponseContext'.
 renderResponseContext ::
   -- | Context of this meta-variable.
   InteractionId ->
   ResponseContextEntry ->
   TCM [Block]
-renderResponseContext ii (ResponseContextEntry n x (Arg ai expr) letv nis) = withInteractionId ii $ do
-  modality <- currentModality
-  do
-    let rawCtxName :: String
-        rawCtxName
-          | n == x = prettyShow x
-          | isInScope n == InScope = prettyShow n ++ " = " ++ prettyShow x
-          | otherwise = prettyShow x
-
-        renderedCtxName :: Inlines
+renderResponseContext ii entry@(ResponseContextEntry n x (Arg ai expr) letv _) = do
+  rows <- prettyResponseContext ii entry
+  withInteractionId ii $ do
+    modality <- currentModality
+    let renderedCtxName :: Inlines
         renderedCtxName
           | n == x = render x
           | isInScope n == InScope = render n Render.<+> "=" Render.<+> render x
@@ -481,71 +479,27 @@ renderResponseContext ii (ResponseContextEntry n x (Arg ai expr) letv nis) = wit
 
         -- Some attributes are useful to report whenever they are not
         -- in the default state.
-        rawAttribute :: String
-        rawAttribute = c ++ if null c then "" else " "
-          where
-            c = prettyShow (getCohesion ai)
-
         renderedAttribute :: Inlines
         renderedAttribute = c <> if null (show c) then "" else " "
           where
             c = render (getCohesion ai)
 
-        extras :: (IsString a) => [a]
-        extras =
-          concat
-            [ ["not in scope" | isInScope nis == C.NotInScope],
-              -- Print erased if hypothesis is erased by goal is non-erased.
-              ["erased" | not $ getQuantity ai `moreQuantity` getQuantity modality],
-              -- Print irrelevant if hypothesis is strictly less relevant than goal.
-              ["irrelevant" | not $ getRelevance ai `moreRelevant` getRelevance modality],
-              -- Print instance if variable is considered by instance search
-              ["instance" | isInstance ai]
-            ]
-
-        extras2 :: [Inlines]
-        extras2 =
-          concat
-            [ ["not in scope" | isInScope nis == C.NotInScope],
-              -- Print erased if hypothesis is erased by goal is non-erased.
-              ["erased" | not $ getQuantity ai `moreQuantity` getQuantity modality],
-              -- Print irrelevant if hypothesis is strictly less relevant than goal.
-              ["irrelevant" | not $ getRelevance ai `moreRelevant` getRelevance modality],
-              -- Print instance if variable is considered by instance search
-              ["instance" | isInstance ai]
-            ]
-
-    -- raw
-    rawExpr <- prettyATop expr
-    let rawType = show $ align 10 [(rawAttribute ++ rawCtxName, ":" <+> rawExpr <+> parenSep extras)]
-    -- rendered
     renderedExpr <- renderATop expr
-    let renderedType = (renderedAttribute <> renderedCtxName) Render.<+> ":" Render.<+> renderedExpr Render.<+> parenSep2 extras2
-    -- (Render.fsep $ Render.punctuate "," extras)
+    let renderedType = (renderedAttribute <> renderedCtxName) Render.<+> ":" Render.<+> renderedExpr Render.<+> parenSep (contextNotes modality entry)
 
-    -- result
-    let typeItem = Unlabeled renderedType (Just rawType) Nothing
-
-    valueItem <- case letv of
+    renderedValue <- case letv of
       Nothing -> return []
       Just val -> do
         valText <- renderATop val
-        valString <- prettyATop val
-        let renderedValue = Render.render x Render.<+> "=" Render.<+> valText
-        let rawValue = show $ align 10 [(prettyShow x, "=" <+> valString)]
-        return
-          [ Unlabeled renderedValue (Just rawValue) Nothing
-          ]
+        return [render x Render.<+> "=" Render.<+> valText]
 
-    return $ typeItem : valueItem
+    return $ zipWith block (renderedType : renderedValue) rows
   where
-    parenSep :: [Doc] -> Doc
-    parenSep docs
-      | null docs = empty
-      | otherwise = (" " <+>) $ parens $ fsep $ punctuate comma docs
+    block :: Inlines -> (String, Doc) -> Block
+    block rendered row = Unlabeled rendered (Just $ show $ align 10 [row]) Nothing
 
-    parenSep2 :: [Inlines] -> Inlines
-    parenSep2 docs
+    parenSep :: [Inlines] -> Inlines
+    parenSep docs
       | null docs = mempty
       | otherwise = (" " Render.<+>) $ Render.parens $ Render.fsep $ Render.punctuate "," docs
 
